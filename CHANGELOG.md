@@ -10,6 +10,47 @@ Fintech Ledger + Document Intelligence product.
 
 ---
 
+## [Sprint — feat/ledger-reframe] · One product: new UI on the real backend, scoped by household — In Progress
+
+**Started — 2026-11-21 · branch: `feat/ledger-reframe`.** Plan: W4 of
+`rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` (LedgerLens revision 2026-11-21,
+version C: governed AI for actions that move money). The plan called this branch `feat/ui-integration`.
+Hours are unvalidated estimates; the committed part is items 1-6.
+**Goal:** the deployed demo runs the redesigned UI, and chat stays inside the selected household.
+
+### Scope
+
+- [ ] `documents` — **Household backfill, first task.** Decide the mapping at the start (each fund its own household,
+      or demo households over a subset), then run it on `documents.household_id` → **Not epic-tracked**
+- [ ] `chores` — Sprint housekeeping: close `feat/canadian-corpus-staging` as "Parked 2026-11-23" (Canadian track
+      parked, not dropped) and `feat/measured-evidence` (its 0.43 threshold and X0 steps ride with this deploy; R1
+      goes to the backlog) → **Not epic-tracked**
+- [ ] `frontend` — Port the redesign (`~/Documents/saas/ledger-reframe`) into `frontend/` and wire it to the real
+      API: queue, evidence, documents, chat, ledger, evals, dashboard. Every other route stays seeded, labelled and
+      tagged PLANNED → **Not epic-tracked**
+- [ ] `documents` / `assistant` — **Household and tool scoping:** document scope `firm / client / unassigned`,
+      `household_id` required for client documents; `ToolContext` carries role and allowed households; every tool
+      checks the IDs it receives before it runs; retrieval uses the same list; scope chip and "Searched: ..." footer on
+      every answer; a leak test on every tool and answer path, including model-supplied IDs → **Not epic-tracked**
+- [ ] `ports` — Port interfaces for CRM, valuation and accounting, with contract tests on recorded payloads
+      → **Not epic-tracked**
+- [ ] `docs` — Rename README and CHANGELOG to "LedgerLens: governed AI for actions that move money"; fix the test
+      count (621 vs 713); free read of the 27 of 33 refusals that had passages retrieved → **Not epic-tracked**
+- [ ] `db` — **Below the line:** row-level security, a policy per household-bearing table driven by a per-transaction
+      setting, API role without `BYPASSRLS`, tests that a query outside the user's households returns nothing, check
+      against the append-only and balance triggers. Moves to the start of W6 on a miss → **Not epic-tracked**
+
+**Measures:** share of nav screens that are LIVE (backed by the real API). Counter: the leak test passes on every path.
+**Line in the sand (Sun 2026-11-29):** the deployed demo runs the new UI and chat stays inside the selected household.
+**On a miss:** the old frontend stays deployed and the port stays on its branch.
+**Exit:** leak test in CI. Paid runs: none planned.
+
+### Reference
+- Plan: `rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` ("Revision 2026-11-21", W4)
+- Research: `artifacts/research/2026-11-20-client-household-scoping-wealth-ai.md`
+
+---
+
 ## [Sprint — feat/measured-evidence] · Measured evidence: corpus, cost, scale, abuse — In Progress
 
 **Started — 2026-10-15 · branch: `feat/measured-evidence`.** Goal: publish the current state of performance, cost and
