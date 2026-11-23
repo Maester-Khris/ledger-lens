@@ -54,6 +54,10 @@ Hours are unvalidated estimates; the committed part is items 1-6.
 **Exit:** leak test in the pytest suite; the CI gate design (eval gate and deterministic tests) is for this or the next
 sprint. Paid runs: none planned.
 
+### Completed
+
+- `access` / `documents` — Household scoping data model: users, entitlements, document placements, token session → **Not epic-tracked**
+
 ### Reference
 - Plan: `rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` ("Revision 2026-11-21", W4)
 - Research: `artifacts/research/2026-11-20-client-household-scoping-wealth-ai.md`

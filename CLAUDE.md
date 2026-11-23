@@ -74,7 +74,7 @@ an approved plan — don't re-litigate scope that's already decided there.
 - **Layering:** routes stay thin (parse request → call a package function →
   return) — no business logic in `app/routes/`. No direct DB access outside
   each package's own `dao.py` (`app/ledger`, `app/billing`, `app/governance`,
-  `app/reporting`, `app/documents`, `app/contracts`, `app/retrieval`, `app/assistant`). Dependencies point only toward `ledger`; the ledger imports
+  `app/reporting`, `app/documents`, `app/contracts`, `app/retrieval`, `app/assistant`, `app/access`). Dependencies point only toward `ledger`; the ledger imports
   no other package. Pure logic lives in framework-free files
   (`ledger/fingerprint.py`, `billing/fee_math.py`, `reporting/gl_csv.py`).
   Postings are written only through `ledger.dao.create_posting` inside
