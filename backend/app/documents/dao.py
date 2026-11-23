@@ -5,18 +5,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Text, any_, bindparam, func, select
-from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy import Enum as SAEnum, Text, any_, bindparam, column, func, select, table
+from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.documents import store, vault
 from app.documents.errors import DocumentNotFound, VersionNotFound
-from app.documents.models import (Document, DocumentDescription, DocumentElement, DocumentVersion, ElementBox, PiiToken,
-                                  VersionEvent)
+from app.documents.models import (Document, DocumentDescription, DocumentElement, DocumentPlacement, DocumentVersion,
+                                  ElementBox, PiiToken, VersionEvent)
 from app.documents.redact import PII_ENTITIES, TOKEN_PATTERN, PiiSpan, apply_redaction, normalise_value, token_maker, REGEX_RECOGNIZERS
 from app.documents.sniff import PdfFacts
-from app.documents.types import DocumentType, VersionStage
+from app.documents.types import DocumentScope, DocumentType, VersionStage
 
 PDF_MIME = "application/pdf"
 
@@ -28,16 +28,62 @@ class UploadResult:
     created: bool
 
 
+@dataclass(frozen=True)
+class Placement:
+    scope: DocumentScope
+    household_id: uuid.UUID | None
+
+
+_CURRENT_PLACEMENT = table(
+    "document_current_placement",
+    column("document_id", UUID(as_uuid=True)),
+    column("scope", SAEnum(DocumentScope, name="document_scope", native_enum=True)),
+    column("household_id", UUID(as_uuid=True)),
+)
+
+
+def place_document(
+    session: Session,
+    document_id: uuid.UUID,
+    scope: DocumentScope,
+    household_id: uuid.UUID | None,
+    placed_by: str,
+) -> None:
+    """Append a placement row; the latest row per document wins in document_current_placement."""
+    session.add(
+        DocumentPlacement(
+            document_id=document_id,
+            scope=scope,
+            household_id=household_id,
+            placed_by=placed_by,
+        )
+    )
+
+
+def current_placement(session: Session, document_id: uuid.UUID) -> Placement | None:
+    row = session.execute(
+        select(_CURRENT_PLACEMENT.c.scope, _CURRENT_PLACEMENT.c.household_id)
+        .where(_CURRENT_PLACEMENT.c.document_id == document_id)
+    ).one_or_none()
+    if row is None:
+        return None
+    return Placement(scope=row.scope, household_id=row.household_id)
+
+
 def _document(
     session: Session, tenant_id: uuid.UUID, document_key: str, title: str, source_url: str | None,
-    household_id: uuid.UUID | None,
+    household_id: uuid.UUID | None, placed_by: str = "ingest",
 ) -> Document:
-    session.execute(
+    inserted_id = session.scalar(
         insert(Document)
         .values(tenant_id=tenant_id, document_key=document_key, doc_type=DocumentType.contract,
                 title=title, source_url=source_url, household_id=household_id)
         .on_conflict_do_nothing(constraint="uq_documents_tenant_key")
+        .returning(Document.id)
     )
+    if inserted_id is not None:
+        scope = DocumentScope.client if household_id is not None else DocumentScope.unassigned
+        place_document(session, inserted_id, scope, household_id, placed_by)
     return session.scalars(
         select(Document).where(Document.tenant_id == tenant_id, Document.document_key == document_key)
     ).one()
@@ -59,7 +105,7 @@ def register_upload(
     """The first upload of a document_key sets its title, source and household; later versions keep them."""
     sha256 = store.save_original(store_root, data)
     for attempt in range(2):  # one retry: a concurrent upload may take the next version number first
-        document = _document(session, tenant_id, document_key, title, source_url, household_id)
+        document = _document(session, tenant_id, document_key, title, source_url, household_id, placed_by=uploaded_by)
         existing = session.scalars(
             select(DocumentVersion).where(DocumentVersion.document_id == document.id, DocumentVersion.file_sha256 == sha256)
         ).one_or_none()
