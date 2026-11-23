@@ -25,7 +25,7 @@ Hours are unvalidated estimates; the committed part is items 1-6.
 
 - [ ] `documents` — **Household backfill, first task.** Decide the mapping at the start (each fund its own household,
       or demo households over a subset), then run it on `documents.household_id` → **Not epic-tracked**
-- [ ] `chores` — Sprint housekeeping: close `feat/canadian-corpus-staging` as "Parked 2026-11-23" (Canadian track
+- [x] `chores` — Sprint housekeeping: close `feat/canadian-corpus-staging` as "Parked 2026-11-23" (Canadian track
       parked, not dropped) and `feat/measured-evidence` (its 0.43 threshold and X0 steps ride with this deploy; R1
       goes to the backlog) → **Not epic-tracked**
 - [ ] `frontend` — Parity port of the redesign (`~/Documents/saas/ledger-reframe`) into `frontend/`: the current
@@ -60,12 +60,21 @@ sprint. Paid runs: none planned.
 
 ---
 
-## [Sprint — feat/measured-evidence] · Measured evidence: corpus, cost, scale, abuse — In Progress
+## [Sprint — feat/canadian-corpus-staging] · Canadian corpus staging — Parked 2026-11-23
+
+**Parked 2026-11-23** · branch: `feat/canadian-corpus-staging`. Unmerged scope commit `966262a` stays and the local
+branch is kept on purpose (Canadian track parked, not dropped) → **Not epic-tracked**.
+
+---
+
+## [Sprint — feat/measured-evidence] · Measured evidence: corpus, cost, scale, abuse — Closed
+
+**Closed — 2026-11-23.** Merged into `preview` via PR #10, then `preview` into `main` via PR #11. Remaining post-merge
+items moved to Deferred.
 
 **Started — 2026-10-15 · branch: `feat/measured-evidence`.** Goal: publish the current state of performance, cost and
 quality, every number with its method, where it ran, its sample and its limit. Headline results are in the README
 section "Measured numbers"; full results in `backend/reports/`.
-**Stays open after `/end-sprint`:** the two items under "After the merge" need the merged code deployed.
 
 ### Scope — Now
 
@@ -134,19 +143,16 @@ section "Measured numbers"; full results in `backend/reports/`.
       a stage duration; the dashboard review text names the verifier reason. The review queue of 828 is the 758 fields
       routed to review plus fields extraction accepted but an independent re-reading flagged.
 
-### Scope — After the merge (keeps the sprint open after `/end-sprint`)
-
-- [ ] `ops` — **X0, last steps:** copy the originals into the Railway volume (`script.demo.sh copy-originals`, blocked
-      on 2026-10-21 by Railway's outage), then, once this branch is deployed, point the API at `railway_x0` and
-      `contract-demo-v2` (runbook `backend/script.demo.md`, local) → **Epic 1.5**
-- [ ] `ops` — set `MIN_DENSE_SIMILARITY=0.43` on the demo when this branch is deployed (the golden gate passes at 0.43;
-      the code default and the demo are 0.46, the local `.env` is 0.43) → **Not epic-tracked**
-- [ ] `ops` — **R1** the load numbers re-measured remotely, MediCoord's method: a separate Railway staging service on
-      the merged code with the provider mock beside it, k6 from the laptop; ladder, admission at 64 and a one-hour soak
-      → **Not epic-tracked**
-
 ### Deferred
 
+- `ops` — **X0, last steps** *(riding with the W4 deploy, task J)*: copy the originals into the Railway volume
+  (`script.demo.sh copy-originals`, blocked on 2026-10-21 by Railway's outage), then point the API at `railway_x0` and
+  `contract-demo-v2` (runbook `backend/script.demo.md`, local) → **Epic 1.5**
+- `ops` — set `MIN_DENSE_SIMILARITY=0.43` on the demo *(riding with the W4 deploy, task J)* (the golden gate passes at
+  0.43; the code default and the demo are 0.46, the local `.env` is 0.43) → **Not epic-tracked**
+- `ops` — **R1** the load numbers re-measured remotely, MediCoord's method: a separate Railway staging service on the
+  merged code with the provider mock beside it, k6 from the laptop; ladder, admission at 64 and a one-hour soak
+  (moved to backlog) → **Not epic-tracked**
 - `documents` — **X2** synthetic Canadian household agreements (the corpus is US only) → **Not epic-tracked**
 - `retrieval` — raise `SEARCH_CANDIDATES` from 20 to 50 and re-run the eval (12 of the 32 gold passages missing from
   the dense top 20 rank 21–50; 100 would reach 18), try document-scoped dense search, and index `heading` elements
