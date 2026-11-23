@@ -1,12 +1,15 @@
-# Fintech Ledger + Document Intelligence — Changelog
+# LedgerLens: governed AI for actions that move money — Changelog
 
 All notable changes to this project are documented in this file.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Pre-2026-08-31 history belongs to this repo's original ML/hackathon project
 (topic classification, model deployment pipeline) — a different product, not
-carried forward. This changelog starts at the restart into the current
-Fintech Ledger + Document Intelligence product.
+carried forward. This changelog starts at the restart into the current product,
+**LedgerLens: governed AI for actions that move money** (AI proposes, code
+computes, a policy gate checks, a person signs off, every decision writes a
+hash-chained receipt; policy gate, hash-chained receipts, and accounting
+write-back are the target direction, not yet shipped).
 
 ---
 
@@ -38,8 +41,9 @@ Hours are unvalidated estimates; the committed part is items 1-6.
 - [ ] `ops` — Deploy the sprint with the new UI at the end: frontend and backend, migrations on the Railway demo
       database, plus the `feat/measured-evidence` leftovers (X0 last steps, `MIN_DENSE_SIMILARITY=0.43`). Sized at the
       start of the sprint → **Epic 1.5**
-- [ ] `docs` — Rename README and CHANGELOG to "LedgerLens: governed AI for actions that move money"; fix the test
-      count (621 vs 713); free read of the 27 of 33 refusals that had passages retrieved → **Not epic-tracked**
+- [x] `docs` — Rename README and CHANGELOG to "LedgerLens: governed AI for actions that move money"; fix the test
+      count to 788 (default pytest run; 3 marked tests deselected); free read of the 27 of 33 refusals that had
+      passages retrieved (findings note kept local) → **Not epic-tracked**
 - [ ] `db` — **Below the line:** row-level security, a policy per household-bearing table driven by a per-transaction
       setting, API role without `BYPASSRLS`, tests that a query outside the user's households returns nothing, check
       against the append-only and balance triggers. Moves to the start of W6 on a miss → **Not epic-tracked**
@@ -152,6 +156,9 @@ section "Measured numbers"; full results in `backend/reports/`.
 - `assistant` — over-refusal: 27 of the 33 refused answerable cases had passages retrieved (8 of them the gold
   passage), so the answer step or the citation check refuses, not the relevance gate; find out why; the golden gate's
   0% over-refusal rule fails on a single refusal of a high-scoring scoped question → **Not epic-tracked**
+- `assistant` — refusal-read follow-up (findings note kept local): tighten `CALCULATION_PATTERN`, exempt
+  filing/exhibit numbers in `citations.py`, and fix sibling-doc and boilerplate-clause retrieval
+  → **Not epic-tracked**
 - `assistant` — an escalation path on retrieval and generation, and a runtime context-sufficiency check, designed
   from X4's numbers (the logprob confidence did not separate right from wrong answers) → **Not epic-tracked**
 - `scripts` — key quality: hand-adjudicate the 40 anchor mismatches and about 30 checker verdicts (including the 4
