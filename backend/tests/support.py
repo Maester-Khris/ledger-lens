@@ -1,12 +1,13 @@
 import uuid
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from alembic.config import Config
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 
+from app.access.types import Role
 from app.ledger.models import Account, Entry, Posting, Tenant
 from app.ledger.types import Direction, NormalBalance, PostingSource
 from dataclasses import dataclass
@@ -16,6 +17,9 @@ from decimal import Decimal
 from app.billing import dao as billing_dao
 from app.billing.fee_math import Tier
 from app.billing.types import FeeMethod
+
+if TYPE_CHECKING:
+    from app.access.models import User
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -42,6 +46,30 @@ def make_tenant(session: Session) -> uuid.UUID:
     session.add(tenant)
     session.commit()
     return tenant.id
+
+
+def make_user(
+    session: Session,
+    tenant_id: uuid.UUID,
+    role: Role,
+    handle: str | None = None,
+    *,
+    display_name: str | None = None,
+    active: bool = True,
+) -> "User":
+    from app.access.models import User
+
+    resolved_handle = handle or f"user-{uuid.uuid4().hex[:8]}"
+    user = User(
+        tenant_id=tenant_id,
+        handle=resolved_handle,
+        display_name=display_name or resolved_handle,
+        role=role,
+        active=active,
+    )
+    session.add(user)
+    session.commit()
+    return user
 
 
 def make_account(
