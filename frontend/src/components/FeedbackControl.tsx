@@ -66,7 +66,7 @@ export function FeedbackControl({ turnId }: FeedbackControlProps) {
             value={comment}
             onChange={(event) => setComment(event.target.value)}
           />
-          <button type="submit" className="btn btn-secondary feedback__send" disabled={saving || !comment.trim()}>
+          <button type="submit" className="btn btn-secondary btn-sm" disabled={saving || !comment.trim()}>
             Send comment
           </button>
         </form>

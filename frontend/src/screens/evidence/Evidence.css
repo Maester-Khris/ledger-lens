@@ -1,0 +1,402 @@
+/* Screen-specific interactive states for EvidenceDetail not covered in src/redesign.css. */
+.pager-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.doc-pager .evidence-pager-cite {
+  margin-left: auto;
+  padding: 4px 10px;
+}
+
+.clause-anchor-btn {
+  cursor: pointer;
+}
+
+.clause-anchor-btn.clause-anchor-btn--active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.clause-anchor-btn.clause-anchor-btn--active:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+.form-input.field-input--dirty {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.form-input:disabled {
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.evidence-unconfirmed-list .unconfirmed-row + .unconfirmed-row {
+  margin-top: 10px;
+}
+
+.evidence-empty {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.evidence-wf3-accounts {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Full-width secondary rows inside the flex .decision-bar */
+.decision-bar-extra {
+  flex: 1 0 100%;
+}
+
+.evidence-decision-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.evidence-decision-reason {
+  color: var(--ink);
+}
+
+.evidence-decision-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.evidence-reject {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.evidence-reject .evidence-reject__input {
+  font-family: var(--font-sans);
+  resize: vertical;
+}
+
+.evidence-reject__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.evidence-btn-danger-solid {
+  background: var(--danger-dot);
+  border-color: var(--danger-dot);
+  color: #ffffff;
+}
+
+.evidence-btn-danger-solid:hover:not(:disabled) {
+  background: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+.evidence-alert-wrap {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.evidence-alert {
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+}
+
+.evidence-alert--error {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.evidence-alert--warning {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+.evidence-alert--success {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
+.evidence-not-found {
+  max-width: 560px;
+  margin: 40px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+@media (max-width: 720px) {
+  .doc-pager .evidence-pager-cite {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .clause-anchor-btn.clause-anchor-btn--active,
+  .clause-anchor-btn.clause-anchor-btn--active:hover {
+    color: var(--accent-on-dark-ink);
+  }
+}
+
+/* Governance panel, proposal timeline and event inputs (prefix evg-). */
+.evg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.evg-section:first-child {
+  border-top: 0;
+}
+
+.evg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.evg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.evg-grid--event {
+  padding: 16px 20px 4px;
+}
+
+.evg-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.evg-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.evg-val--mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.evg-val--wrap {
+  font-size: 13px;
+}
+
+.evg-sub,
+.evg-note {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.evg-note--inline {
+  text-align: right;
+}
+
+.evg-clock-note {
+  margin-bottom: 12px;
+}
+
+.evg-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.evg-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.evg-check-badge {
+  flex: 0 0 64px;
+  justify-content: center;
+}
+
+.evg-check-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.evg-check-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.evg-check-detail {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.evg-receipt p {
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.evg-snapshot {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 12px;
+}
+
+.evg-hash {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.evg-hash-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.evg-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.evg-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 0 0 14px;
+}
+
+.evg-step:last-child {
+  padding-bottom: 0;
+}
+
+.evg-step::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 14px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border-subtle);
+}
+
+.evg-step:last-child::before {
+  display: none;
+}
+
+.evg-step-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--border-subtle);
+  background: var(--bg-inset);
+  position: relative;
+  z-index: 1;
+}
+
+.evg-step--done .evg-step-dot {
+  background: var(--ok-dot);
+  border-color: var(--ok-dot);
+}
+
+.evg-step--current .evg-step-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.evg-step--blocked .evg-step-dot {
+  background: var(--danger-dot);
+  border-color: var(--danger-dot);
+}
+
+.evg-step-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.evg-step-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.evg-step--upcoming .evg-step-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.evg-step-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+
+.evg-step-state {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 720px) {
+  .evg-section {
+    padding: 14px 16px;
+  }
+
+  .evg-grid--event,
+  .evg-hash {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .evg-note--inline {
+    text-align: left;
+  }
+}

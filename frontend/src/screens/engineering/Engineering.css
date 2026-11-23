@@ -1,0 +1,312 @@
+/* Page-specific styles for Engineering write-up (/engineering). Uses src/redesign.css variables only. */
+
+.eng-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eng-thesis-card {
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-border);
+  border-left: 3.5px solid var(--accent-on-dark);
+  border-radius: var(--radius-lg);
+  padding: 28px 30px;
+  color: var(--chrome-text);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eng-thesis-quote {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--chrome-text);
+}
+
+.eng-thesis-body {
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--chrome-text-secondary);
+  max-width: 72ch;
+}
+
+/* Seven-stage pipeline diagram */
+.eng-pipeline {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.eng-stage {
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 13px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eng-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.eng-stage-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.eng-stage-head .badge {
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
+
+.eng-stage-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.eng-stage-desc {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+.eng-pipeline-footer {
+  flex-wrap: wrap;
+}
+
+.eng-wf-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Problem prose & constraints */
+.eng-prose {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  font-size: 13.8px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.eng-constraint-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.eng-constraint-item {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.eng-constraint-item:last-child {
+  border-bottom: none;
+}
+
+.eng-constraint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.eng-constraint-detail {
+  font-size: 12.8px;
+  line-height: 1.54;
+  color: var(--ink-secondary);
+}
+
+/* Approach grid */
+.eng-approach-grid {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.eng-approach-card {
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eng-approach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eng-approach-title {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.eng-approach-body {
+  font-size: 13px;
+  line-height: 1.56;
+  color: var(--ink-secondary);
+}
+
+/* Canonical serialisation & hash-chain illustration */
+.eng-crypto-grid {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.eng-crypto-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.eng-subhead-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eng-subhead {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.eng-crypto-note {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.eng-canonical-pre {
+  margin: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.eng-chain-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eng-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eng-node--broken {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  border-left: 3px solid var(--danger-dot);
+}
+
+.eng-digest--danger {
+  color: var(--danger-text);
+}
+
+/* Result trace container */
+.eng-result-body {
+  padding: 20px;
+}
+
+.eng-td-strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 1220px) {
+  .eng-pipeline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .eng-crypto-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .eng-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .eng-approach-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .eng-thesis-card {
+    padding: 20px;
+  }
+
+  .eng-pipeline {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .eng-approach-grid,
+  .eng-crypto-grid,
+  .eng-result-body {
+    padding: 14px;
+  }
+
+  .eng-header-actions {
+    width: 100%;
+  }
+
+  .eng-header-actions .btn {
+    flex: 1 1 auto;
+  }
+}

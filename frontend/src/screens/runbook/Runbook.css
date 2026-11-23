@@ -1,0 +1,21 @@
+.rb-incident { display: flex; flex-direction: column; gap: 8px; }
+.rb-incident p { margin: 0; font-size: 13px; color: var(--ink-secondary); max-width: 80ch; }
+.rb-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rb-step { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); align-items: start; }
+.rb-step:last-child { border-bottom: none; }
+.rb-step-num { width: 28px; height: 28px; border-radius: var(--radius-pill); background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent); font-family: var(--font-mono); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.rb-step-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.rb-step-detail, .rb-step-expect { margin: 2px 0 0; font-size: 13px; color: var(--ink-secondary); }
+.rb-step-expect { color: var(--ink-muted); }
+.rb-step-time { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+.rb-check { list-style: none; margin: 0; padding: 12px 20px; display: flex; flex-direction: column; gap: 10px; }
+.rb-check label { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink); cursor: pointer; }
+.rb-check input { margin-top: 3px; accent-color: var(--accent); }
+.rb-done { text-decoration: line-through; color: var(--ink-muted); }
+.rb-hash { font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); }
+.rb-last { padding: 14px 20px; font-size: 13px; color: var(--ink-secondary); }
+@media (max-width: 600px) {
+  .rb-step { grid-template-columns: 28px 1fr; }
+  .rb-step-time { grid-column: 2; }
+}

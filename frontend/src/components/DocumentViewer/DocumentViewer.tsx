@@ -83,38 +83,38 @@ export default function DocumentViewer({ documentId, version, page, title, onClo
 
   return (
     <section className="doc-viewer" aria-label={title ? `${title}, page ${pageNumber}` : 'Document viewer'}>
-      <header className="doc-viewer__toolbar">
-        <span className="doc-viewer__title" title={title}>
+      <header className="doc-toolbar doc-viewer__toolbar">
+        <span className="doc-title doc-viewer__title" title={title}>
           {title ?? 'Document'}
         </span>
-        <div className="doc-viewer__controls">
-          <button type="button" className="doc-viewer__btn" aria-label="Previous page" disabled={!doc || pageNumber <= 1} onClick={() => setCurrent(pageNumber - 1)}>
+        <div className="doc-pager doc-viewer__controls">
+          <button type="button" className="pager-btn" aria-label="Previous page" disabled={!doc || pageNumber <= 1} onClick={() => setCurrent(pageNumber - 1)}>
             ‹
           </button>
           <span className="doc-viewer__page mono">
             {doc ? `${pageNumber} / ${doc.numPages}` : '…'}
           </span>
-          <button type="button" className="doc-viewer__btn" aria-label="Next page" disabled={!doc || pageNumber >= doc.numPages} onClick={() => setCurrent(pageNumber + 1)}>
+          <button type="button" className="pager-btn" aria-label="Next page" disabled={!doc || pageNumber >= doc.numPages} onClick={() => setCurrent(pageNumber + 1)}>
             ›
           </button>
-          <button type="button" className="doc-viewer__btn" aria-label="Zoom out" onClick={() => setZoom((z) => nextZoom(z, -1))}>
+          <button type="button" className="pager-btn" aria-label="Zoom out" onClick={() => setZoom((z) => nextZoom(z, -1))}>
             −
           </button>
           <span className="doc-viewer__page mono">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="doc-viewer__btn" aria-label="Zoom in" onClick={() => setZoom((z) => nextZoom(z, 1))}>
+          <button type="button" className="pager-btn" aria-label="Zoom in" onClick={() => setZoom((z) => nextZoom(z, 1))}>
             +
           </button>
-          <a className="doc-viewer__link" href={documentPageUrl(documentId, version, pageNumber)} target="_blank" rel="noreferrer">
+          <a className="action-link doc-viewer__link" href={documentPageUrl(documentId, version, pageNumber)} target="_blank" rel="noreferrer">
             New tab ↗
           </a>
           {onClose && (
-            <button type="button" className="doc-viewer__btn doc-viewer__close" aria-label="Close viewer" onClick={onClose}>
+            <button type="button" className="pager-btn doc-viewer__close" aria-label="Close viewer" onClick={onClose}>
               ✕
             </button>
           )}
         </div>
       </header>
-      <div className="doc-viewer__canvas-wrap" ref={containerRef}>
+      <div className="doc-sheet-wrap doc-viewer__canvas-wrap" ref={containerRef}>
         {error ? (
           <p className="doc-viewer__message" role="alert">
             {error}

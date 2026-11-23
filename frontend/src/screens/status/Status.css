@@ -1,0 +1,19 @@
+/* Degraded-state variants not covered by the all-healthy status.html snapshot in src/redesign.css. */
+.pub-banner-pill--warn {
+  background: rgba(217, 119, 6, 0.14);
+  border-color: rgba(217, 119, 6, 0.34);
+  color: var(--warn-dot);
+}
+
+.status-dot-warn {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn-dot);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+  flex-shrink: 0;
+}
+
+.status-kpi-card--warn {
+  border-top: 2.5px solid var(--warn-dot);
+}

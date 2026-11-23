@@ -7,10 +7,12 @@ interface UnvalidatedNoticeProps {
 
 export function UnvalidatedNotice({ notice }: UnvalidatedNoticeProps) {
   return (
-    <div className="ws-notice" role="note">
-      <strong>Not confirmed, awaiting review</strong> in {notice.title}:{' '}
-      {notice.fields.map((f) => f.label).join(', ')}.{' '}
-      <Link to="/review">See the anomaly queue →</Link>
+    <div className="notice-banner ws-notice" role="note">
+      <p className="notice-banner-body">
+        <strong className="ws-strong">Not confirmed, awaiting review</strong> in {notice.title}:{' '}
+        {notice.fields.map((f) => f.label).join(', ')}.{' '}
+        <Link className="text-link" to="/review">Open the sign-off queue →</Link>
+      </p>
     </div>
   );
 }

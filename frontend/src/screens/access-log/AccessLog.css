@@ -1,0 +1,20 @@
+/* Access log. Page-specific styles only; tokens come from redesign.css. */
+.al-note { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: 14px 20px; font-size: 13px; color: var(--ink-secondary); background: var(--bg-inset); }
+.al-denied { padding: 20px; font-size: 13.5px; color: var(--ink-secondary); }
+.al-head { flex-wrap: wrap; gap: 12px 20px; }
+.al-filters { display: flex; gap: 12px 20px; flex-wrap: wrap; }
+.al-filter { display: flex; flex-direction: column; gap: 4px; }
+.al-filter select { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); background: var(--bg-surface); color: var(--ink); min-width: 170px; }
+.al-table tbody td { vertical-align: top; }
+.al-query { min-width: 200px; max-width: 260px; }
+.al-kind { display: block; margin-bottom: 2px; color: var(--ink-muted); }
+.al-touched { min-width: 150px; max-width: 200px; }
+.al-table td, .al-table th { padding-left: 10px; padding-right: 10px; }
+.al-table .badge { white-space: normal; max-width: 110px; }
+.al-none { color: var(--ink-muted); }
+.al-req { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-muted); }
+.al-ver { display: block; font-size: 12px; color: var(--ink-secondary); white-space: nowrap; }
+.al-ver--sub { color: var(--ink-muted); }
+.al-ans { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.al-empty { text-align: center; color: var(--ink-muted); padding: 24px; }
+@media (max-width: 640px) { .al-filter select { min-width: 140px; } .al-filter { flex: 1 1 140px; } }

@@ -8,13 +8,22 @@ const KIND_LABEL: Record<TimelineItemDto['kind'], string> = {
   ai_proposed: 'AI proposed', decided: 'Decided', posted: 'Posted',
 };
 
+const KIND_BADGE: Record<TimelineItemDto['kind'], string> = {
+  ingested: 'badge--neutral',
+  extracted: 'badge--info',
+  reviewed: 'badge--info',
+  decided: 'badge--info',
+  ai_proposed: 'badge--warn',
+  posted: 'badge--ok',
+};
+
 interface LedgerTimelineProps {
   documentId: string;
   refreshKey: number;
 }
 
 function money(minor: number, currency: string): string {
-  return new Intl.NumberFormat('en-CA', { style: 'currency', currency }).format(minor / 100);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(minor / 100);
 }
 
 export function LedgerTimeline({ documentId, refreshKey }: LedgerTimelineProps) {
@@ -34,38 +43,52 @@ export function LedgerTimeline({ documentId, refreshKey }: LedgerTimelineProps) 
 
   return (
     <div>
-      <div className="ws-pane__intro"><h3 className="ws-pane__meta">From contract to ledger</h3></div>
+      <div className="audit-rail-intro">
+        <h2 className="section-heading">From contract to ledger</h2>
+      </div>
       <RefreshButton onClick={load} busy={busy} />
-      {error && <p className="ws-error">{error}</p>}
+      {error && <p className="ws-error" role="alert">{error}</p>}
       {!error && items === null && <p className="ws-empty">Loading…</p>}
-      {items?.length === 0 && <p className="ws-empty">Nothing has happened to this document yet.</p>}
-      <ol className="ws-timeline">
-        {items?.map((item, index) => (
-          <li key={`${item.at}-${index}`} className={`ws-timeline__item ws-timeline__item--${item.kind}`}>
-            <div className="ws-event">
-              <div className="ws-event__top">
-                <span className={`ws-badge ws-badge--${item.kind}`}>{KIND_LABEL[item.kind]}</span>
-                <time className="ws-event__time" dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+      {items?.length === 0 && (
+        <div className="audit-rail-empty">
+          <p className="audit-rail-empty-text">Nothing has happened to this document yet.</p>
+        </div>
+      )}
+      {items && items.length > 0 && (
+        <ol className="timeline ws-timeline">
+          {items.map((item, index) => (
+            <li key={`${item.at}-${index}`} className={`timeline-item ws-timeline-item ws-timeline-item--${item.kind}`}>
+              <div className="ws-event">
+                <div className="ws-event__top">
+                  <span className={`badge ${KIND_BADGE[item.kind]}`}>{KIND_LABEL[item.kind]}</span>
+                  <time className="ws-event__time" dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                </div>
+                <div className="ws-event__title">{item.title}</div>
+                {item.kind === 'decided' && item.detail.recorded === false && (
+                  <div className="ws-reason">Demo decision, not recorded</div>
+                )}
+                {item.detail.entries && (
+                  <details className="ws-entries">
+                    <summary>Entries</summary>
+                    <ul>
+                      {item.detail.entries.map((e, i) => (
+                        <li key={i} className="mono">
+                          {e.direction === 'debit' ? 'Dr' : 'Cr'} {e.account} {money(e.amount_minor, e.currency)}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {item.links.ledger && (
+                  <Link className="action-link" to={item.links.ledger}>
+                    View in ledger →
+                  </Link>
+                )}
               </div>
-              <div className="ws-event__title">{item.title}</div>
-              {item.kind === 'decided' && item.detail.recorded === false && (
-                <div className="ws-reason">Demo decision, not recorded</div>
-              )}
-              {item.detail.entries && (
-                <details>
-                  <summary>Entries</summary>
-                  <ul>
-                    {item.detail.entries.map((e, i) => (
-                      <li key={i}>{e.direction === 'debit' ? 'Dr' : 'Cr'} {e.account} {money(e.amount_minor, e.currency)}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {item.links.ledger && <Link to={item.links.ledger}>View in ledger →</Link>}
-            </div>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

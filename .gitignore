@@ -36,6 +36,7 @@ pip-delete-this-directory.txt
 
 # Local data
 data/
+!frontend/src/data/
 *.csv
 *.tsv
 *.jsonl

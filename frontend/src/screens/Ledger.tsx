@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useDemoMode } from '../lib/useDemoMode';
-import { DemoPostings } from '../components/DemoPostings';
 import { Link, useSearchParams } from 'react-router';
 import { type PostingPage, type PostingSourceDto, type ToolInvocationDto, listPostings, listToolInvocations, reversePosting } from '../api';
-import { CheckIcon, LockIcon, SearchIcon } from '../components/Icons';
 import { CopyButton } from '../components/CopyButton';
-import { StatusPill, type StatusVariant } from '../components/StatusPill';
+import { DemoPostings } from '../components/DemoPostings';
+import { CheckIcon, LockIcon, SearchIcon } from '../components/Icons';
 import { type PostingStatus, type PostingView, toPostingView } from '../lib/postings';
 import { selectableRow } from '../lib/rowSelect';
 import { formatUtc, formatUtcFull } from '../lib/time';
+import { useDemoMode } from '../lib/useDemoMode';
 import './Ledger.css';
 
 const PAGE_SIZE = 50;
@@ -20,17 +19,17 @@ const SOURCE_FILTERS: Array<{ id: 'all' | PostingSourceDto; label: string }> = [
   { id: 'api', label: 'API' },
 ];
 
-const SOURCE_CHIP: Record<PostingSourceDto, { variant: StatusVariant; label: string }> = {
-  ai_tool: { variant: 'accent', label: 'AI tool' },
-  fee_run: { variant: 'neutral', label: 'Fee run' },
-  api: { variant: 'neutral', label: 'API' },
-  stress_test: { variant: 'warning', label: 'Stress test' },
+const SOURCE_BADGE: Record<PostingSourceDto, { className: string; label: string }> = {
+  ai_tool: { className: 'badge--ok', label: 'AI TOOL' },
+  fee_run: { className: 'badge--neutral', label: 'FEE RUN' },
+  api: { className: 'badge--info', label: 'API' },
+  stress_test: { className: 'badge--warn', label: 'STRESS TEST' },
 };
 
-const STATUS_PILL: Record<PostingStatus, { variant: StatusVariant; label: string }> = {
-  posted: { variant: 'success', label: 'Posted' },
-  reversed: { variant: 'neutral', label: 'Reversed' },
-  reversal: { variant: 'purple', label: 'Reversal' },
+const STATUS_BADGE: Record<PostingStatus, { className: string; label: string }> = {
+  posted: { className: 'badge--ok', label: 'POSTED' },
+  reversed: { className: 'badge--neutral', label: 'REVERSED' },
+  reversal: { className: 'badge--info', label: 'REVERSAL' },
 };
 
 interface ProvenanceProps {
@@ -46,24 +45,34 @@ function Provenance({ postingId }: ProvenanceProps) {
       .catch(() => setInvocations([]));
   }, [postingId]);
 
-  if (invocations === null) return <p className="ledger__help">Loading provenance…</p>;
+  if (invocations === null) return <p className="inspector-muted-note">Loading provenance…</p>;
   const invocation = invocations[0];
-  if (!invocation) return <p className="ledger__help">No tool invocation is linked to this posting.</p>;
+  if (!invocation) return <p className="inspector-muted-note">No tool invocation is linked to this posting.</p>;
   return (
-    <dl className="ledger__provenance">
-      <dt>Tool</dt>
-      <dd className="mono">{invocation.tool_name}</dd>
-      <dt>Model</dt>
-      <dd className="mono">{invocation.model_id}</dd>
-      <dt>Prompt</dt>
-      <dd className="mono">{invocation.prompt_version}</dd>
-      <dt>Chat session</dt>
-      <dd className="mono">{invocation.session_id}</dd>
-      <dt>Approved by</dt>
-      <dd className="mono">
-        {invocation.decision ? `${invocation.decision.decided_by} · ${formatUtc(invocation.decision.decided_at)}` : '-'}
-      </dd>
-    </dl>
+    <div className="kv-list">
+      <div className="kv-row ledger-kv-row">
+        <span className="kv-key">Tool</span>
+        <span className="kv-val">{invocation.tool_name}</span>
+      </div>
+      <div className="kv-row ledger-kv-row">
+        <span className="kv-key">Model</span>
+        <span className="kv-val">{invocation.model_id}</span>
+      </div>
+      <div className="kv-row ledger-kv-row">
+        <span className="kv-key">Prompt</span>
+        <span className="kv-val">{invocation.prompt_version}</span>
+      </div>
+      <div className="kv-row ledger-kv-row">
+        <span className="kv-key">Chat session</span>
+        <Link to="/chat" className="kv-val text-link">{invocation.session_id}</Link>
+      </div>
+      <div className="kv-row ledger-kv-row">
+        <span className="kv-key">Approved by</span>
+        <span className="kv-val">
+          {invocation.decision ? `${invocation.decision.decided_by} · ${formatUtc(invocation.decision.decided_at)}` : '-'}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -93,25 +102,27 @@ function ReverseAction({ posting, onReversed }: ReverseActionProps) {
   if (!confirming) {
     return (
       <>
-        <button type="button" className="btn btn-secondary ledger__reverse-btn" onClick={() => setConfirming(true)}>
+        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setConfirming(true)}>
           Reverse posting
         </button>
-        <p className="ledger__help">Creates a compensating posting. The original stays in the ledger.</p>
+        <p className="inspector-muted-note ledger-actions-note">
+          Creates a compensating posting. The original stays in the ledger.
+        </p>
       </>
     );
   }
   return (
     <>
-      <div className="ledger__confirm-row">
-        <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void reverse()}>
+      <div className="ledger-confirm-row">
+        <button type="button" className="btn btn-primary btn-sm" disabled={submitting} onClick={() => void reverse()}>
           {submitting ? 'Posting reversal…' : 'Confirm reversal'}
         </button>
-        <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={submitting} onClick={() => setConfirming(false)}>
           Cancel
         </button>
       </div>
       {error && (
-        <p className="ledger__error" role="alert">
+        <p className="ledger-error" role="alert">
           {error}
         </p>
       )}
@@ -146,7 +157,7 @@ export function Ledger() {
 
   const showError = (e: unknown) => setError(e instanceof Error ? e.message : 'Could not load postings');
 
-  // callers flag `loading` from the event that caused the fetch; the effect only sets state once data arrives
+  // Callers flag `loading` from the event that caused the fetch; the effect only sets state once data arrives.
   const load = (cursor?: string) =>
     fetchPage(cursor)
       .then((page) => showPage(page, cursor !== undefined))
@@ -154,7 +165,7 @@ export function Ledger() {
       .finally(() => setLoading(false));
 
   useEffect(() => {
-    let cancelled = false; // a filter change mid-flight must not let the older response win
+    let cancelled = false; // A filter change mid-flight must not let the older response win.
     fetchPage()
       .then((page) => !cancelled && showPage(page, false))
       .catch((e: unknown) => !cancelled && showError(e))
@@ -171,47 +182,34 @@ export function Ledger() {
   const selected = postings.find((p) => p.id === selectedId) ?? rows[0];
 
   return (
-    <div className="ledger">
-      <div className="ledger__topbar">
-        <span className="ledger__breadcrumb">
-          Ledger / <span>Postings</span>
-        </span>
-      </div>
-
-      <div className="ledger__body">
-        <div className="ledger__header">
-          <h1 className="ledger__title">
-            Postings
-            <span className="ledger__readonly-badge mono">
-              <LockIcon size={11} /> Append-only
+    <>
+      <div className="app-page-header">
+        <div className="app-page-header-copy">
+          <div className="ledger-title-row">
+            <h1 className="page-title">Postings</h1>
+            <span className="badge badge--neutral badge--pill">
+              <LockIcon size={11} />
+              <span>Append-only</span>
             </span>
-          </h1>
-          <p className="ledger__subtitle">
+          </div>
+          <p className="page-subtitle">
             Every journal entry in the double-entry ledger. Postings are never edited - a correction is a compensating
             reversal.
           </p>
         </div>
+      </div>
 
-        {demoMode && <DemoPostings />}
+      {demoMode && <DemoPostings />}
 
-        <div className="ledger__toolbar">
-          <div className="ledger__filter-input">
-            <SearchIcon size={14} />
-            <input
-              type="text"
-              aria-label="Filter postings"
-              placeholder="Filter by posting ID, idempotency key, or description…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          <div className="segmented" role="group" aria-label="Filter by source">
+      <div className="ledger-toolbar">
+        <div className="ledger-filter-groups">
+          <div className="filter-pills" role="group" aria-label="Filter by source">
             {SOURCE_FILTERS.map((f) => (
               <button
                 type="button"
                 key={f.id}
                 aria-pressed={sourceFilter === f.id}
-                className={`segmented__item${sourceFilter === f.id ? ' segmented__item--active' : ''}`}
+                className={`filter-pill${sourceFilter === f.id ? ' is-active' : ''}`}
                 onClick={() => {
                   setLoading(true);
                   setSourceFilter(f.id);
@@ -221,192 +219,243 @@ export function Ledger() {
               </button>
             ))}
           </div>
-          <label className="ledger__checkbox">
-            <input type="checkbox" checked={includeStress} onChange={(event) => {
+          <span className="ledger-filter-divider" aria-hidden="true" />
+          <label className="ledger-checkbox">
+            <input
+              type="checkbox"
+              checked={includeStress}
+              onChange={(event) => {
                 setLoading(true);
                 setIncludeStress(event.target.checked);
-              }} />
+              }}
+            />
             Include stress-test postings
           </label>
-          <span className="ledger__count mono">{rows.length} postings</span>
         </div>
 
-        {error && (
-          <p className="ledger__error" role="alert">
-            {error}
-          </p>
-        )}
+        <div className="ledger-toolbar-right">
+          <div className="ledger-search">
+            <SearchIcon size={14} />
+            <input
+              type="text"
+              aria-label="Filter postings"
+              placeholder="Filter by posting ID, idempotency key, or description…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <span className="filter-count">{rows.length} postings</span>
+        </div>
+      </div>
 
-        <div className="ledger__grid">
-          <div className="panel ledger__table-panel">
-            <div className="scroll-x">
-              <table className="data-table">
-                <colgroup>
-                  <col className="col-id" />
-                  <col />
-                  <col className="col-amount" />
-                  <col className="col-created" />
-                  <col className="col-source" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>Posting</th>
-                    <th>Description</th>
-                    <th style={{ textAlign: 'right' }}>Amount</th>
-                    <th>Created</th>
-                    <th>Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((posting) => {
-                    const pill = STATUS_PILL[posting.status];
-                    const chip = SOURCE_CHIP[posting.source];
-                    return (
-                      <tr
-                        key={posting.id}
-                        className={posting.id === selected?.id ? 'ledger__row--selected' : undefined}
-                        {...selectableRow(posting.id === selected?.id, () => setSelectedId(posting.id))}
-                      >
-                        <td className="mono ledger__id">{posting.id.slice(0, 8)}</td>
-                        <td>
-                          <div className="ledger__desc">{posting.description}</div>
-                          <div className="ledger__desc-sub mono" title={posting.idempotencyKey}>
-                            {posting.idempotencyKey}
-                          </div>
-                        </td>
-                        <td className="ledger__amount-cell">
-                          <div className={`mono ledger__amount${posting.status === 'reversed' ? ' ledger__amount--struck' : ''}`}>
+      {error && (
+        <p className="ledger-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="master-detail">
+        <section className="card card--elevated">
+          <div className="table-wrap">
+            <table className="data-table data-table--responsive data-table--labeled">
+              <thead>
+                <tr>
+                  <th>POSTING</th>
+                  <th>DESCRIPTION</th>
+                  <th className="col-num">AMOUNT</th>
+                  <th>CREATED</th>
+                  <th className="col-num">SOURCE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((posting) => {
+                  const statusBadge = STATUS_BADGE[posting.status];
+                  const sourceBadge = SOURCE_BADGE[posting.source];
+                  const isSelected = posting.id === selected?.id;
+                  const rowClass = [
+                    'ledger-row',
+                    isSelected ? 'row-selected' : '',
+                    posting.status === 'reversed' ? 'ledger-row--reversed' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <tr
+                      key={posting.id}
+                      className={rowClass}
+                      {...selectableRow(isSelected, () => setSelectedId(posting.id))}
+                    >
+                      <td data-label="POSTING" className="ledger-id">{posting.id.slice(0, 8)}</td>
+                      <td data-label="DESCRIPTION">
+                        <div className="ledger-desc-main">{posting.description}</div>
+                        <div className="ledger-idem" title={posting.idempotencyKey}>
+                          {posting.idempotencyKey}
+                        </div>
+                      </td>
+                      <td data-label="AMOUNT" className="col-num">
+                        <div className="ledger-amount-stack">
+                          <span
+                            className={`ledger-amount-val${
+                              posting.status === 'reversed' ? ' ledger-amount-val--reversed' : ''
+                            }`}
+                          >
                             {posting.amount}
-                          </div>
-                          <StatusPill variant={pill.variant}>{pill.label}</StatusPill>
-                        </td>
-                        <td className="mono ledger__created">{formatUtc(posting.createdAt)}</td>
-                        <td>
-                          <StatusPill variant={chip.variant}>{chip.label}</StatusPill>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!loading && rows.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="ledger__empty">
-                        No postings match. Approve a fee correction in Review, or post through the API.
+                          </span>
+                          <span className={`badge ${statusBadge.className}`}>{statusBadge.label}</span>
+                        </div>
+                      </td>
+                      <td data-label="CREATED" className="col-ts">{formatUtc(posting.createdAt)}</td>
+                      <td data-label="SOURCE" className="col-num">
+                        <span className={`badge ${sourceBadge.className}`}>{sourceBadge.label}</span>
                       </td>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="ledger__table-foot">
-              <span>
-                {loading ? 'Loading…' : `Showing ${rows.length} postings`}
-                {nextCursor && !loading && (
-                  <>
-                    {' · '}
-                    <button type="button" className="ledger__link-btn" onClick={() => {
-                        setLoading(true);
-                        void load(nextCursor);
-                      }}>
-                      Load more
-                    </button>
-                  </>
+                  );
+                })}
+                {!loading && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="ledger-empty">
+                      No postings match. Approve a fee correction in Review, or post through the API.
+                    </td>
+                  </tr>
                 )}
-              </span>
-              <span className="ledger__invariant">
-                <CheckIcon size={13} /> Every posting balances - debits = credits enforced by a database constraint
-              </span>
-            </div>
+              </tbody>
+            </table>
           </div>
 
+          <div className="card-footer ledger-card-footer">
+            <span className="mono-label">
+              {loading ? 'Loading…' : `Showing ${rows.length} postings`}
+              {nextCursor && !loading && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="action-link ledger-link-btn"
+                    onClick={() => {
+                      setLoading(true);
+                      void load(nextCursor);
+                    }}
+                  >
+                    Load more
+                  </button>
+                </>
+              )}
+            </span>
+            <span className="ledger-footer-verify">
+              <CheckIcon size={13} />
+              <span>Every posting balances - debits = credits enforced by a database constraint</span>
+            </span>
+          </div>
+        </section>
+
+        <aside className="inspector-sticky">
           {selected ? (
-            <aside className="panel ledger__detail-panel">
-              <div className="ledger__detail-head">
-                <span className="ledger__label mono">Posting</span>
-                <span className="ledger__detail-id-value mono">{selected.id}</span>
-                <CopyButton value={selected.id} />
-                <span className="ledger__detail-immutable">
-                  <StatusPill variant="neutral">
-                    <LockIcon size={10} /> Immutable
-                  </StatusPill>
-                </span>
-              </div>
-
-              <h2 className="ledger__detail-desc">{selected.description}</h2>
-              <div className={`ledger__detail-amount mono${selected.status === 'reversed' ? ' ledger__amount--struck' : ''}`}>
-                {selected.amount}
-              </div>
-              <div className="ledger__detail-meta">
-                <StatusPill variant={STATUS_PILL[selected.status].variant}>{STATUS_PILL[selected.status].label}</StatusPill>
-                <span className="mono">Created {formatUtcFull(selected.createdAt)}</span>
-              </div>
-
-              <section className="ledger__detail-section">
-                <div className="ledger__detail-section-head">
-                  <span>Journal entries</span>
-                  <StatusPill variant={selected.balanced ? 'success' : 'error'}>
-                    {selected.balanced ? 'Balanced' : 'Unbalanced'}
-                  </StatusPill>
+            <section className="card card--elevated inspector-card">
+              <div className="inspector-head">
+                <div className="inspector-head-row">
+                  <div className="inspector-id-chip">
+                    <span>POSTING</span>
+                    <span>{selected.id}</span>
+                    <CopyButton value={selected.id} />
+                  </div>
+                  <span className="badge badge--neutral">IMMUTABLE</span>
                 </div>
-                <table className="ledger__journal">
-                  <thead>
-                    <tr>
-                      <th>Account</th>
-                      <th className="num">Debit</th>
-                      <th className="num">Credit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.lines.map((line, index) => (
-                      <tr key={index}>
-                        <td>{line.account}</td>
-                        <td className="num mono">{line.debit ?? '-'}</td>
-                        <td className="num mono">{line.credit ?? '-'}</td>
+
+                <h2 className="inspector-title">{selected.description}</h2>
+
+                <div className="ledger-inspector-hero">
+                  <div
+                    className={`ledger-inspector-amount${
+                      selected.status === 'reversed' ? ' ledger-amount-val--reversed' : ''
+                    }`}
+                  >
+                    {selected.amount}
+                  </div>
+                  <div className="ledger-inspector-status-row">
+                    <span className={`badge ${STATUS_BADGE[selected.status].className} badge--pill`}>
+                      <span className="badge-dot" aria-hidden="true" />
+                      <span>{STATUS_BADGE[selected.status].label}</span>
+                    </span>
+                    <span className="col-ts mono">Created {formatUtcFull(selected.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="inspector-section">
+                <div className="inspector-section-head">
+                  <span className="mono-label">Journal entries</span>
+                  <span className={`badge ${selected.balanced ? 'badge--ok' : 'badge--danger'} badge--pill`}>
+                    <span className="badge-dot" aria-hidden="true" />
+                    <span>{selected.balanced ? 'BALANCED' : 'UNBALANCED'}</span>
+                  </span>
+                </div>
+
+                <div className="chat-journal-table-wrap">
+                  <table className="data-table data-table--responsive data-table--labeled">
+                    <thead>
+                      <tr>
+                        <th>ACCOUNT</th>
+                        <th className="col-num">DEBIT</th>
+                        <th className="col-num">CREDIT</th>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td>Total</td>
-                      <td className="num mono">{selected.debitTotal}</td>
-                      <td className="num mono">{selected.creditTotal}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </section>
-
-              <section className="ledger__detail-section">
-                <div className="ledger__detail-section-head">
-                  <span>Idempotency</span>
+                    </thead>
+                    <tbody>
+                      {selected.lines.map((line, index) => (
+                        <tr key={index}>
+                          <td data-label="ACCOUNT" className="ledger-acct-name">{line.account}</td>
+                          <td data-label="DEBIT" className="num col-num">{line.debit ?? '-'}</td>
+                          <td data-label="CREDIT" className="num col-num">{line.credit ?? '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>Total</td>
+                        <td data-label="DEBIT" className="num col-num">{selected.debitTotal}</td>
+                        <td data-label="CREDIT" className="num col-num">{selected.creditTotal}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
-                <div className="ledger__key-box mono">
+              </div>
+
+              <div className="inspector-section">
+                <span className="mono-label">Idempotency</span>
+                <div className="idem-box">
                   <span>{selected.idempotencyKey}</span>
                   <CopyButton value={selected.idempotencyKey} />
                 </div>
-                <p className="ledger__help">
+                <p className="inspector-muted-note">
                   Replaying this key returns this same posting. Same key with a different payload is rejected (409).
                 </p>
-              </section>
+              </div>
 
               {selected.source === 'ai_tool' && (
-                <section className="ledger__detail-section">
-                  <div className="ledger__detail-section-head">
-                    <span>AI provenance</span>
-                  </div>
+                <div className="inspector-section">
+                  <span className="mono-label">AI provenance</span>
                   <Provenance postingId={selected.id} />
-                </section>
+                </div>
               )}
 
-              <div className="ledger__detail-actions">
+              <div className="inspector-actions ledger-inspector-actions">
                 {selected.reversedBy ? (
-                  <button type="button" className="ledger__link-btn" onClick={() => setSelectedId(selected.reversedBy)}>
+                  <button
+                    type="button"
+                    className="action-link ledger-link-btn"
+                    onClick={() => setSelectedId(selected.reversedBy)}
+                  >
                     Reversed by {selected.reversedBy.slice(0, 8)} →
                   </button>
                 ) : selected.status === 'reversal' ? (
-                  <Link to={`/ledger?posting=${selected.reverses}`} onClick={() => setSelectedId(selected.reverses)}>
+                  <Link
+                    to={`/ledger?posting=${selected.reverses}`}
+                    className="action-link"
+                    onClick={() => setSelectedId(selected.reverses)}
+                  >
                     Reverses {selected.reverses?.slice(0, 8)} →
                   </Link>
                 ) : demoMode ? (
-                  <p className="ledger__help">
+                  <p className="inspector-muted-note ledger-actions-note">
                     Reversals are off in the public demo: the ledger is append-only, so a public reversal would stay forever.
                   </p>
                 ) : (
@@ -420,14 +469,16 @@ export function Ledger() {
                   />
                 )}
               </div>
-            </aside>
+            </section>
           ) : (
-            <aside className="panel ledger__detail-panel">
-              <p className="ledger__help">{loading ? 'Loading…' : 'Select a posting to see its journal entries.'}</p>
-            </aside>
+            <section className="card card--elevated inspector-card">
+              <div className="inspector-section">
+                <p className="inspector-muted-note">{loading ? 'Loading…' : 'Select a posting to see its journal entries.'}</p>
+              </div>
+            </section>
           )}
-        </div>
+        </aside>
       </div>
-    </div>
+    </>
   );
 }
