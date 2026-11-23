@@ -6,7 +6,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import config
 from app.problem import install_problem_handlers
-from app.routes import health, postings, fee_runs, tool_invocations, gl_exports, documents, chat, reviews, stats, guests, contract_terms, document_timeline
+from app.routes import health, postings, fee_runs, tool_invocations, gl_exports, documents, chat, reviews, stats, guests, contract_terms, document_timeline, session
 from app.tracing import flush_tracing
 
 from app.sentry_scrub import scrub_event
@@ -34,7 +34,7 @@ def install_cors(app: FastAPI, origins: list[str]) -> None:
         allow_origins=origins,
         allow_methods=["GET", "POST", "OPTIONS"],
         # Content-Type/X-Guest-Id/Idempotency-Key are sent by api.ts; Range is sent by pdf.js.
-        allow_headers=["Content-Type", "X-Guest-Id", "Idempotency-Key", "Range"],
+        allow_headers=["Content-Type", "X-Guest-Id", "Idempotency-Key", "Range", "Authorization"],
         expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "ETag"],
         max_age=600,
     )
@@ -85,6 +85,8 @@ def include_routes(app: FastAPI, *, demo_mode: bool) -> None:
     if not demo_mode:
         for router in WRITE_ROUTERS:
             app.include_router(router)
+    if config.SESSION_SIGNIN_ENABLED:
+        app.include_router(session.router)
 
 
 include_routes(app, demo_mode=config.DEMO_MODE)

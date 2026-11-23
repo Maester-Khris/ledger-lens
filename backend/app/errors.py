@@ -74,3 +74,12 @@ class FeedbackLimitReached(DomainError):
 
     def __init__(self) -> None:
         super().__init__("This answer already has the maximum number of feedback entries.")
+
+
+class Unauthorized(DomainError):
+    """Bearer token or sign-in credentials are missing, expired, invalid, or belong to an inactive/other-tenant user."""
+
+    status = 401
+    type_slug = "unauthorized"
+    title = "Sign-in required or invalid"
+    is_fault = False

@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import logging
 import math
 import uuid
@@ -8,10 +9,12 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import dao as access_dao
+from app.access.types import Principal
 from app.assistant import admission
 from app.assistant import dao as assistant_dao
 from app.assistant.admission import Slot
-from app.errors import AssistantBusy, GuestRequired, RateLimited
+from app.errors import AssistantBusy, GuestRequired, RateLimited, Unauthorized
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from app.rate_limit import RedisWindowLimiter, SlidingWindowLimiter, admit
@@ -49,6 +52,32 @@ def get_guest_id(
     """Attribution only: a missing, malformed or unknown id resolves to None, never an error."""
     guest_id = parse_guest_header(x_guest_id)
     return None if guest_id is None else assistant_dao.touch_guest(session, tenant_id, guest_id)
+
+
+def _bearer_token(authorization: str) -> str:
+    scheme, _, token = authorization.strip().partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        raise Unauthorized("Authorization header must be a Bearer token.")
+    return token
+
+
+def get_principal(
+    session: Annotated[Session, Depends(get_session)],
+    tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
+    authorization: Annotated[str | None, Header()] = None,
+    guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)] = None,
+) -> Principal:
+    """Resolve Authorization Bearer token, guest header, or anonymous fallback into a Principal."""
+    if authorization is None:
+        if guest_id is not None:
+            return Principal(kind="guest", tenant_id=tenant_id, guest_id=guest_id)
+        return Principal(kind="anonymous", tenant_id=tenant_id)
+    token = _bearer_token(authorization)
+    principal = access_dao.resolve_token(session, token, datetime.now(timezone.utc))
+    if principal is None or principal.tenant_id != tenant_id:
+        raise Unauthorized("Sign-in required or invalid.")
+    return principal
 
 
 def decided_by(guest_id: uuid.UUID | None) -> str:
