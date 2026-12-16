@@ -2,32 +2,34 @@
 
 import base64
 from dataclasses import dataclass
-from typing import Callable
-
 import urllib.parse
 
 from app.ports.errors import PortAuthError, PortUnavailable, PortValidationError
-from app.ports.http import HttpRequest, HttpResponse
+from app.ports.http import HttpRequest, HttpSend
 
-HttpSend = Callable[[HttpRequest], HttpResponse]
 
 @dataclass(frozen=True)
 class TokenSet:
     """OAuth token set returned from QuickBooks."""
+
     access_token: str
     refresh_token: str
     expires_in: int
     rotated: bool
 
+
 URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
+
 
 def refresh_access_token(send: HttpSend, *, client_id: str, client_secret: str, refresh_token: str) -> TokenSet:
     """Refresh an access token using the OAuth 2.0 refresh token flow."""
     auth_header = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
-    body = urllib.parse.urlencode({
-        "grant_type": "refresh_token",
-        "refresh_token": refresh_token,
-    }).encode()
+    body = urllib.parse.urlencode(
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+        }
+    ).encode()
 
     req = HttpRequest(
         method="POST",
@@ -44,7 +46,7 @@ def refresh_access_token(send: HttpSend, *, client_id: str, client_secret: str, 
 
     if 200 <= resp.status <= 299:
         data = resp.json()
-        new_refresh_token = data.get("refresh_token", data.get("access_token", ""))
+        new_refresh_token = data.get("refresh_token") or refresh_token  # a reply without one means: keep the current token
         token_set = TokenSet(
             access_token=data["access_token"],
             refresh_token=new_refresh_token,

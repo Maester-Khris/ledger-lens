@@ -54,3 +54,9 @@ def test_refresh_error_text_names_the_oauth_error_but_never_the_secret() -> None
     with pytest.raises(PortAuthError) as e:
         refresh_access_token(send, client_id="cid", client_secret="TOPSECRET", refresh_token="RTSECRET")
     assert "invalid_grant" in str(e.value) and "TOPSECRET" not in str(e.value) and "RTSECRET" not in str(e.value)
+
+
+def test_a_reply_without_a_refresh_token_keeps_the_current_one_never_the_access_token() -> None:
+    _, send = sender(200, {"access_token": "AT", "expires_in": 3600})
+    ts = refresh_access_token(send, client_id="c", client_secret="s", refresh_token="RT1")
+    assert ts.refresh_token == "RT1" and ts.rotated is False
