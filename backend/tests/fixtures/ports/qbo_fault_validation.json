@@ -1,0 +1,17 @@
+{
+  "body": {
+    "Fault": {
+      "Error": [
+        {
+          "Detail": "Invalid Reference Id : Names element id 99999999 not found",
+          "Message": "Invalid Reference Id",
+          "code": "2500",
+          "element": "Reference Id"
+        }
+      ],
+      "type": "ValidationFault"
+    },
+    "time": "2026-12-16T15:39:29.951-08:00"
+  },
+  "status": 400
+}
