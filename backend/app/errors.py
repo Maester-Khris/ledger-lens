@@ -76,6 +76,22 @@ class FeedbackLimitReached(DomainError):
         super().__init__("This answer already has the maximum number of feedback entries.")
 
 
+class ChatForbidden(DomainError):
+    status = 403
+    type_slug = "chat-forbidden"
+    title = "Chat is not available for your role"
+    is_fault = False
+
+
+class SessionBindingMismatch(DomainError):
+    """A chat session belongs to the caller and household scope that started it. The detail never says whose or which."""
+
+    status = 409
+    type_slug = "session-binding-mismatch"
+    title = "Conversation bound to a different scope"
+    is_fault = False
+
+
 class Unauthorized(DomainError):
     """Bearer token or sign-in credentials are missing, expired, invalid, or belong to an inactive/other-tenant user."""
 

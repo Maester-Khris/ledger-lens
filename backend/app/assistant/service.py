@@ -17,13 +17,18 @@ from langgraph.errors import GraphRecursionError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import config
-from app.access.types import Principal
+from app.access import dao as access_dao
+from app.access.matrix import level
+from app.access.types import Level, Operation, Principal
+from app.billing.errors import HouseholdNotFound
 from app.assistant import dao
 from app.assistant.graph import (FAILED_VERIFICATION_MESSAGE, GRAPH_VERSION, NO_EVIDENCE_MESSAGE, RECURSION_LIMIT, build_graph, prompt_version)
 from app.assistant.models import ChatOutcome, ChatTurn
 from app.assistant.tools import ToolContext, ToolSpec
 from app.contracts import dao as contracts_dao
 from app.documents import dao as documents_dao
+from app.documents.errors import DocumentNotFound
+from app.errors import ChatForbidden, SessionBindingMismatch
 from app.governance.dao import ModelConfig
 from app.retrieval.vector_index import VectorIndex
 from app.tracing import get_tracing_handler
@@ -65,9 +70,37 @@ def _usage(messages: list) -> tuple[int, int]:
     return sum(u["input_tokens"] for u in usage), sum(u["output_tokens"] for u in usage)
 
 
-def _unvalidated_events(session: Session, tenant_id: uuid.UUID, document_ids: list[str], overlay_guest: uuid.UUID | None) -> list[TurnEvent]:
+def _author_guest(principal: Principal, guest_id: uuid.UUID | None) -> uuid.UUID | None:
+    """A turn has one author: a signed-in user's turns carry no guest, whatever header the browser also sent."""
+    return None if principal.kind == "user" else guest_id
+
+
+def authorize_turn(
+    session: Session, tenant_id: uuid.UUID, principal: Principal, guest_id: uuid.UUID | None, session_id: str,
+    household_id: uuid.UUID | None, document_id: uuid.UUID | None,
+) -> None:
+    """Everything that can refuse a turn, run before the response starts streaming (a stream cannot change its status)."""
+    if household_id is not None and household_id not in access_dao.allowed_households(session, principal):
+        raise HouseholdNotFound("Household not found.")
+    if principal.role is not None and level(principal.role, Operation.chat_read_client_docs) is Level.none:
+        raise ChatForbidden("Chat is not available for your role.")
+    binding = dao.session_binding(session, tenant_id, session_id)
+    mode = "wide" if household_id is None else "household"
+    if binding is not None and binding != (principal.user_id, _author_guest(principal, guest_id), mode, household_id):
+        raise SessionBindingMismatch("This conversation cannot be continued here. Start a new conversation.")
+    if document_id is not None and document_id not in documents_dao.allowed_document_ids(
+            session, tenant_id, principal, household_id=household_id):
+        raise DocumentNotFound("Document not found.")
+
+
+def _unvalidated_events(
+    session: Session, tenant_id: uuid.UUID, document_ids: list[str], overlay_guest: uuid.UUID | None, allowed_ids: list[uuid.UUID],
+) -> list[TurnEvent]:
     events = []
+    allowed = {str(d) for d in allowed_ids}
     for document_id in dict.fromkeys(document_ids):  # once per document, in order
+        if document_id not in allowed:
+            continue
         view = contracts_dao.terms_view(session, tenant_id, uuid.UUID(document_id), date.today(), overlay_guest)
         if view is None:
             continue
@@ -77,9 +110,9 @@ def _unvalidated_events(session: Session, tenant_id: uuid.UUID, document_ids: li
     return events
 
 
-def _clarifying_question(session: Session, tenant_id: uuid.UUID, document_id: uuid.UUID | None) -> str:
+def _clarifying_question(session: Session, tenant_id: uuid.UUID, document_id: uuid.UUID | None, allowed_ids: list[uuid.UUID]) -> str:
     """P4: the model only decides to ask; the wording is fixed (it left the text empty 5 times in 6 in the eval)."""
-    titles = sorted(r.title for r in documents_dao.document_titles(session, tenant_id, document_id))[:MAX_CLARIFY_TITLES]
+    titles = sorted(r.title for r in documents_dao.document_titles(session, tenant_id, document_id, allowed_ids=allowed_ids))[:MAX_CLARIFY_TITLES]
     if not titles:
         return CLARIFY_NO_DOCUMENTS
     if document_id is not None:
@@ -100,6 +133,17 @@ def _with_session(session_factory: sessionmaker, work: Callable[..., T], *args) 
         return work(session, *args)
 
 
+@dataclass(frozen=True)
+class TurnStart:
+    question: str
+    history: list
+    title: str | None
+    allowed: list[uuid.UUID]
+    fingerprint: str
+    household_name: str | None  # as stored, for the client
+    household_prompt_name: str | None  # with known PII tokenised, for the model
+
+
 def _open_turn(
     session: Session,
     tenant_id: uuid.UUID,
@@ -109,16 +153,26 @@ def _open_turn(
     vault_key: str,
     document_id: uuid.UUID | None,
     guest_id: uuid.UUID | None,
-) -> tuple[str, list, str | None]:
+    principal: Principal,
+    household_id: uuid.UUID | None,
+) -> TurnStart:
     question = documents_dao.tokenize_known_values(session, tenant_id, message, hmac_key, vault_key)
+    allowed = documents_dao.allowed_document_ids(session, tenant_id, principal, household_id=household_id)
+    fingerprint = documents_dao.allowed_document_set_fingerprint(allowed)
     history = []
-    for turn in dao.recent_turns(session, tenant_id, session_id, HISTORY_TURNS, guest_id):
+    for turn in dao.recent_turns(session, tenant_id, session_id, HISTORY_TURNS, guest_id,
+                                 user_id=principal.user_id, fingerprint=fingerprint):
         history += [HumanMessage(turn.question_redacted), AIMessage(turn.answer_redacted or "")]
-    scoped = documents_dao.find_document(session, tenant_id, document_id) if document_id is not None else None
+    # The title goes into the system prompt before any tool runs, so it is only looked up for an allowed document.
+    scoped = documents_dao.find_document(session, tenant_id, document_id) if document_id in allowed else None
     title = scoped.title if scoped is not None else None
+    name = None
+    if household_id is not None:
+        name = dict(access_dao.entitled_households(session, principal)).get(household_id)
+    prompt_name = documents_dao.tokenize_known_values(session, tenant_id, name, hmac_key, vault_key) if name else None
     # New question tokens must be visible to reveal(), which runs in another session.
     session.commit()
-    return question, history, title
+    return TurnStart(question, history, title, allowed, fingerprint, name, prompt_name)
 
 
 def _final(
@@ -126,11 +180,16 @@ def _final(
     kind: Literal["answer", "refused", "clarify"],
     text: str,
     citations: list[dict],
+    scope: dict,
     confidence: float | None = None,
 ) -> TurnEvent:
     """The event that ends a turn. It names the turn so the client can attach feedback to it (spec P5 D5), and
     carries the answer call's confidence for the chat eval (the frontend ignores it)."""
-    return TurnEvent(kind, {"text": text, "citations": citations, "turn_id": str(turn_id), "confidence": confidence})
+    searched = {}
+    if kind == "answer":
+        searched = {c["document_id"]: c["document_title"] for c in citations if "document_id" in c and "document_title" in c}
+    scope = scope | {"searched": [{"document_id": d, "title": t} for d, t in searched.items()]}
+    return TurnEvent(kind, {"text": text, "citations": citations, "turn_id": str(turn_id), "confidence": confidence, "scope": scope})
 
 
 @dataclass(frozen=True)
@@ -148,11 +207,13 @@ def _close_turn(
     document_id: uuid.UUID | None,
     overlay_guest: uuid.UUID | None,
     vault_key: str,
+    allowed: list[uuid.UUID],
+    scope: dict,
 ) -> TurnEnd:
     """Everything after the graph that reads the database, in one short session: notices, clarification, reveal."""
     answer = state["answer"]
     confidence = state.get("confidence")
-    events = list(_unvalidated_events(session, tenant_id, state.get("unvalidated", []), overlay_guest))
+    events = list(_unvalidated_events(session, tenant_id, state.get("unvalidated", []), overlay_guest, allowed))
     input_tokens, output_tokens = _usage(state.get("messages", []))
     retrieved = state.get("retrieved", [])
     notices = state.get("system_notices", [])
@@ -167,7 +228,7 @@ def _close_turn(
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         )
-        return TurnEnd([*events, _final(turn_id, "refused", text, [citation], confidence)], ChatOutcome.refused, record)
+        return TurnEnd([*events, _final(turn_id, "refused", text, [citation], scope, confidence)], ChatOutcome.refused, record)
 
     if answer.refused:
         # P4: every refusal but N11 is fixed text plus a system reason; the model's own wording is never shown.
@@ -180,10 +241,10 @@ def _close_turn(
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         )
-        return TurnEnd([*events, _final(turn_id, "refused", text, [citation], confidence)], ChatOutcome.refused, record)
+        return TurnEnd([*events, _final(turn_id, "refused", text, [citation], scope, confidence)], ChatOutcome.refused, record)
 
     if answer.clarification:
-        text = _clarifying_question(session, tenant_id, document_id)
+        text = _clarifying_question(session, tenant_id, document_id, allowed)
         record = dict(
             answer_redacted=text,
             citations=[],
@@ -191,7 +252,7 @@ def _close_turn(
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         )
-        return TurnEnd([*events, _final(turn_id, "clarify", text, [], confidence)], ChatOutcome.clarified, record)
+        return TurnEnd([*events, _final(turn_id, "clarify", text, [], scope, confidence)], ChatOutcome.clarified, record)
 
     cited = [state["citations"][c] | {"id": c} for c in answer.citations if c in state.get("citations", {})]
     record = dict(
@@ -203,32 +264,39 @@ def _close_turn(
     )
     [text, *quotes] = documents_dao.reveal(session, tenant_id, [answer.text, *(c.get("quote", "") for c in cited)], vault_key)
     shown = [c | ({"quote": q} if "quote" in c else {}) for c, q in zip(cited, quotes)]
-    return TurnEnd([*events, _final(turn_id, "answer", text, shown, confidence)], ChatOutcome.answered, record)
+    return TurnEnd([*events, _final(turn_id, "answer", text, shown, scope, confidence)], ChatOutcome.answered, record)
 
 
 async def run_turn(
     *, session_factory: sessionmaker, runtime: AssistantRuntime, tenant_id: uuid.UUID, session_id: str,
-    message: str, hmac_key: str, vault_key: str,
+    message: str, hmac_key: str, vault_key: str, principal: Principal, household_id: uuid.UUID | None = None,
     guest_id: uuid.UUID | None = None, document_id: uuid.UUID | None = None, overlay_guest: uuid.UUID | None = None,
 ) -> AsyncIterator[TurnEvent]:
     started = time.perf_counter()
+    guest_id = _author_guest(principal, guest_id)
+    mode = "wide" if household_id is None else "household"
     model_id = getattr(runtime.chat_model, "model_name", None) or config.CHAT_MODEL
     turn_id = uuid.uuid4()
     record = dict(id=turn_id, tenant_id=tenant_id, session_id=session_id, citations=[], retrieved=[], answer_redacted=None,
                   model_id=model_id, prompt_version=prompt_version(), graph_version=GRAPH_VERSION,
-                  input_tokens=0, output_tokens=0, guest_id=guest_id, document_id=document_id)
+                  input_tokens=0, output_tokens=0, guest_id=guest_id, document_id=document_id,
+                  user_id=principal.user_id, scope_mode=mode, household_id=household_id)
     outcome = ChatOutcome.cancelled  # anything that exits early without setting an outcome was a disconnect
 
-    question, history, title = await asyncio.to_thread(
+    start = await asyncio.to_thread(
         _with_session, session_factory, _open_turn, tenant_id, session_id, message, hmac_key, vault_key, document_id, guest_id,
+        principal, household_id,
     )
+    question, history = start.question, start.history
     record["question_redacted"] = question
+    record["allowed_fingerprint"] = start.fingerprint
+    scope = {"mode": mode, "household_id": str(household_id) if household_id else None, "household_name": start.household_name}
 
     ctx = ToolContext(session=None, tenant_id=tenant_id, session_id=session_id, turn_id=turn_id,
                       embeddings=runtime.embeddings, vector_index=runtime.vector_index,
                       model=ModelConfig("openai", model_id, record["prompt_version"], Decimal(0)), hmac_key=hmac_key, vault_key=vault_key,
-                      principal=Principal(kind="anonymous", tenant_id=tenant_id),
-                      document_id=document_id, document_title=title, overlay_guest=overlay_guest, question=question)
+                      principal=principal, selected_household_id=household_id, household_name=start.household_prompt_name,
+                      document_id=document_id, document_title=start.title, overlay_guest=overlay_guest, question=question)
     state: dict = {}
 
     handler = get_tracing_handler()
@@ -258,6 +326,7 @@ async def run_turn(
                         yield TurnEvent("progress", {"step": PROGRESS.get(node, "thinking")})
         end = await asyncio.to_thread(
             _with_session, session_factory, _close_turn, tenant_id, state, turn_id, document_id, overlay_guest, vault_key,
+            start.allowed, scope,
         )
         record.update(end.record)
         outcome = end.outcome
@@ -266,11 +335,11 @@ async def run_turn(
     except TimeoutError:
         outcome = ChatOutcome.timed_out
         record["citations"] = [_no_support_citation()]
-        yield _final(turn_id, "refused", "That took too long; please try a narrower question.", record["citations"])
+        yield _final(turn_id, "refused", "That took too long; please try a narrower question.", record["citations"], scope)
     except GraphRecursionError:
         outcome = ChatOutcome.refused
         record["citations"] = [_no_support_citation()]
-        yield _final(turn_id, "refused", "I couldn't settle on an answer within my step limit.", record["citations"])
+        yield _final(turn_id, "refused", "I couldn't settle on an answer within my step limit.", record["citations"], scope)
     except Exception:  # the client gets a generic error; the details stay in the logs and the audit row
         logger.exception("chat turn failed")
         outcome = ChatOutcome.error

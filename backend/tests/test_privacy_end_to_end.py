@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from langchain_core.messages import AIMessage
 
+from app.access.types import Principal
 from app import config
 from app.assistant.graph import Answer
 from app.assistant.service import AssistantRuntime, run_turn
@@ -41,7 +42,7 @@ def test_no_raw_pii_reaches_embeddings_or_the_model(session_factory, db_session,
     runtime = AssistantRuntime(chat_model=model, embeddings=embeddings, vector_index=index, tools=default_tools())
 
     async def ask():
-        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id="privacy", message="What fees does Marie Tremblay pay?",
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
 

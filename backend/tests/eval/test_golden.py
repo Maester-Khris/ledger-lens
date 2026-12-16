@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.access.types import Principal
 from app import config
 from app.assistant.citations import numbers_in
 from app.assistant.graph import prompt_version, eval_config_hash
@@ -113,7 +114,7 @@ def _run(case: dict, document_ids: dict[str, uuid.UUID]) -> dict:
     # with random per-run keys for hermetic unit tests. This eval decrypts real vault rows written
     # by a real ingestion run, so it needs the real keys from the environment, not the patched ones.
     async def go(question: str):
-        return [e async for e in run_turn(session_factory=SessionLocal, runtime=get_runtime(), tenant_id=DEMO_TENANT_ID,
+        return [e async for e in run_turn(session_factory=SessionLocal, runtime=get_runtime(), principal=Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                                           session_id=session_id(SESSION_RUN, case), message=question,
                                           hmac_key=os.environ["PII_HMAC_KEY"], vault_key=os.environ["PII_VAULT_KEY"],
                                           document_id=document_ids[case["document_key"]] if "document_key" in case else None)]

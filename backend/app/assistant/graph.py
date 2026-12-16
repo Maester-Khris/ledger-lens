@@ -151,10 +151,17 @@ def retry_request(state: TurnState) -> tuple[HumanMessage, HumanMessage]:
     return question, HumanMessage(f"{RETRY_INSTRUCTION}\n{note}")
 
 
+HOUSEHOLD_LINE = ("This conversation is scoped to the client household {name}. Only that household's contracts and the "
+                  "firm's own documents can be searched.")
+
+
 def scope_line(ctx: ToolContext) -> list[SystemMessage]:
-    if ctx.document_id is None:
-        return []
-    return [SystemMessage(SCOPE_LINE.format(title=ctx.document_title or "this contract", document_id=ctx.document_id))]
+    lines = []
+    if ctx.household_name is not None:
+        lines.append(SystemMessage(HOUSEHOLD_LINE.format(name=ctx.household_name)))
+    if ctx.document_id is not None:
+        lines.append(SystemMessage(SCOPE_LINE.format(title=ctx.document_title or "this contract", document_id=ctx.document_id)))
+    return lines
 
 
 def build_graph(chat_model: BaseChatModel, tools: Sequence[ToolSpec]) -> Runnable:

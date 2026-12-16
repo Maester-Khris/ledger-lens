@@ -167,6 +167,7 @@ async def run_report(label: str) -> list[dict]:
     import httpx
     from langchain_openai import ChatOpenAI
     from app import config
+    import app.access.types
     import app.assistant.service
     from app.assistant.runtime import get_runtime
     from app.documents import dao as documents_dao
@@ -219,7 +220,7 @@ async def run_report(label: str) -> list[dict]:
                     async for event in app.assistant.service.run_turn(
                         session_factory=SessionLocal,
                         runtime=runtime,
-                        tenant_id=DEMO_TENANT_ID,
+                        principal=app.access.types.Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                         session_id=f"tokens-{label}-{case['id']}",
                         message=question,
                         hmac_key=config.PII_HMAC_KEY,

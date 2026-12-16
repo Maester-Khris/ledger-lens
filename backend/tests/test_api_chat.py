@@ -3,6 +3,7 @@ import json
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
+from app.access.types import Principal
 from app.assistant.graph import Answer, FAILED_VERIFICATION_MESSAGE, NO_EVIDENCE_MESSAGE
 from app.assistant.models import ChatOutcome, ChatTurn
 from app.assistant.service import AssistantRuntime
@@ -91,7 +92,7 @@ def test_disconnect_records_cancelled(session_factory, db_session, tenant_id):
 
     async def consume_one_then_close():
         stream = run_turn(session_factory=session_factory, runtime=_runtime(slow_model, RecordingEmbeddings(), InMemoryVectorIndex()),
-                          tenant_id=tenant_id, session_id="s-4", message="x",
+                          principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id, session_id="s-4", message="x",
                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)
         await stream.__anext__()  # first progress event
         await stream.aclose()  # what a client disconnect does to the generator

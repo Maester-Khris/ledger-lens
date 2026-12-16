@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
+from app.access.types import Principal
 from app import config
 from app.assistant.contract_tools import contract_tools
 from app.assistant.service import AssistantRuntime, run_turn
@@ -73,7 +74,7 @@ def test_no_raw_pii_in_any_provider_request(session_factory, db_session, tenant_
                                tools=default_tools() + contract_tools())
 
     async def ask(message: str) -> list:
-        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id="s6-egress", message=message,
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
 

@@ -65,6 +65,6 @@ def test_list_documents_tool_statement_count_does_not_grow_with_documents(db_ses
 
 def test_clarifying_question_reads_titles_in_one_statement(db_session, tenant_id):
     ids = _three_documents(db_session, tenant_id)
-    _, statements = record_statements(db_session, lambda: _clarifying_question(db_session, tenant_id, None))
+    _, statements = record_statements(db_session, lambda: _clarifying_question(db_session, tenant_id, None, ids))
     assert len(statements) == 1
-    assert _clarifying_question(db_session, tenant_id, ids[0]) == "I need a little more to go on. What would you like to know about Tremblay IMA?"
+    assert _clarifying_question(db_session, tenant_id, ids[0], ids) == "I need a little more to go on. What would you like to know about Tremblay IMA?"

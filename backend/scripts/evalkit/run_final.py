@@ -17,6 +17,7 @@ import time
 from typing import Any
 import uuid
 
+from app.access.types import Principal
 from app import config
 from app.assistant.citations import numbers_in
 from app.assistant.dao import find_turn
@@ -182,7 +183,7 @@ def make_ask(run_id: str = "run") -> Callable[[Case], Reply]:
                 async for event in run_turn(
                     session_factory=SessionLocal,
                     runtime=runtime,
-                    tenant_id=DEMO_TENANT_ID,
+                    principal=Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                     session_id=f"evalfinal-{run_id}-{case.id}",
                     message=case.question,
                     hmac_key=hmac_key,

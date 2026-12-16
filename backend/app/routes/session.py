@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.access import dao as access_dao
+from app.access.types import Principal
 from app.deps import get_session, get_tenant_id
 from app.errors import Unauthorized
 
@@ -19,11 +20,17 @@ class SessionIn(BaseModel):
     handle: str
 
 
+class HouseholdRef(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
 class SessionOut(BaseModel):
     token: str
     expires_at: datetime
     role: str
     display_name: str
+    households: list[HouseholdRef]
 
 
 @router.post("", status_code=201, response_model=SessionOut)
@@ -44,4 +51,6 @@ def create_session(
         expires_at=now + ttl,
         role=user.role.value,
         display_name=user.display_name,
+        households=[HouseholdRef(id=i, name=n) for i, n in access_dao.entitled_households(
+            session, Principal(kind="user", tenant_id=tenant_id, user_id=user.id, role=user.role))],
     )

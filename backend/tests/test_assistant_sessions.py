@@ -4,6 +4,7 @@ import time
 
 from langchain_core.messages import AIMessage
 
+from app.access.types import Principal
 from app import config
 from app.access.types import Operation
 from app.assistant import dao
@@ -36,7 +37,7 @@ def _runtime(model, tools=None):
 
 def _ask(factory, runtime, tenant_id, session_id, message="What is the fee?"):
     async def go():
-        return [e async for e in run_turn(session_factory=factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id=session_id, message=message,
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
     return asyncio.run(go())
@@ -76,7 +77,7 @@ def test_a_failing_tool_returns_its_connection(migrated_test_database, tenant_id
 
 
 async def _consume(factory, runtime, tenant_id):
-    async for _ in run_turn(session_factory=factory, runtime=runtime, tenant_id=tenant_id, session_id="cancelled-turn",
+    async for _ in run_turn(session_factory=factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id, session_id="cancelled-turn",
                             message="What is the fee?", hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY):
         pass
 
@@ -109,7 +110,7 @@ def _ask_as(factory, tenant_id, session_id, message, guest_id):
     model = SlowScriptedChatModel(delay=0, replies=[AIMessage(content="done"), Answer(text="", citations=[], refused=True)])
 
     async def go():
-        return [e async for e in run_turn(session_factory=factory, runtime=_runtime(model), tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=factory, runtime=_runtime(model), principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id=session_id, message=message, guest_id=guest_id,
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
     asyncio.run(go())

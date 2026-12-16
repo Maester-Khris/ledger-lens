@@ -208,7 +208,7 @@ def test_turn_timeout_cancels_the_model_call_and_saves_timed_out(session_factory
                                tools=default_tools())
 
     async def ask():
-        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id="timeout-turn", message="What is the fee?",
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
 

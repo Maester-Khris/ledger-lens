@@ -10,15 +10,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.types import Receive, Scope, Send
 
 from app import config
+from app.access.types import Principal
 from app.assistant.admission import Slot
 from app.assistant.feedback import MAX_COMMENT_LENGTH, FeedbackInput, record_feedback
 from app.assistant.models import FeedbackRating
-from app.assistant.service import AssistantRuntime, run_turn
+from app.assistant.service import AssistantRuntime, authorize_turn, run_turn
 from app.assistant.timing import TimingInput, record_timing
-from app.deps import get_guest_id, get_overlay_guest, get_session, get_tenant_id, limit_chat, take_turn_slot
-from app.documents import dao as documents_dao
+from app.deps import get_guest_id, get_overlay_guest, get_principal, get_session, get_tenant_id, limit_chat, take_turn_slot
 from app.errors import GuestRequired
-from app.documents.errors import DocumentNotFound
 from app.ledger.db import SessionLocal
 
 router = APIRouter(prefix="/chat", tags=["assistant"])
@@ -38,6 +37,7 @@ class ChatIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     document_id: uuid.UUID | None = None
+    household_id: uuid.UUID | None = None
 
 
 class _TurnStream(StreamingResponse):
@@ -65,16 +65,16 @@ async def chat(
     overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
     runtime: Annotated[AssistantRuntime, Depends(get_assistant_runtime)],
     session_factory: Annotated[sessionmaker, Depends(get_session_factory)],
+    principal: Annotated[Principal, Depends(get_principal)],
 ) -> StreamingResponse:
-    if body.document_id is not None:
-        with session_factory() as session:
-            if documents_dao.find_document(session, tenant_id, body.document_id) is None:
-                raise DocumentNotFound(f"Document {body.document_id} does not exist.")
+    with session_factory() as session:
+        authorize_turn(session, tenant_id, principal, guest_id, body.session_id, body.household_id, body.document_id)
 
     async def stream() -> AsyncIterator[str]:
         async for event in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
                                     session_id=body.session_id, message=body.message,
                                     hmac_key=config.require("PII_HMAC_KEY"), vault_key=config.require("PII_VAULT_KEY"),
+                                    principal=principal, household_id=body.household_id,
                                     guest_id=guest_id, document_id=body.document_id, overlay_guest=overlay_guest):
             yield f"event: {event.type}\ndata: {json.dumps(event.data)}\n\n"
 
@@ -98,10 +98,14 @@ def give_feedback(
     session: Annotated[Session, Depends(get_session)],
     tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
     guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)],
+    principal: Annotated[Principal, Depends(get_principal)],
 ) -> FeedbackOut:
-    if guest_id is None:
+    if principal.kind == "user":
+        guest_id = None
+    elif guest_id is None:
         raise GuestRequired("Send the X-Guest-Id of a known guest (POST /guests) to give feedback.")
-    feedback = FeedbackInput(tenant_id=tenant_id, guest_id=guest_id, turn_id=turn_id, rating=body.rating, comment=body.comment)
+    feedback = FeedbackInput(tenant_id=tenant_id, guest_id=guest_id, user_id=principal.user_id, turn_id=turn_id,
+                             rating=body.rating, comment=body.comment)
     return FeedbackOut(id=record_feedback(session, feedback, config.require("PII_HMAC_KEY"), config.require("PII_VAULT_KEY")))
 
 
@@ -121,8 +125,12 @@ def give_timing(
     session: Annotated[Session, Depends(get_session)],
     tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
     guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)],
+    principal: Annotated[Principal, Depends(get_principal)],
 ) -> TimingOut:
-    if guest_id is None:
+    if principal.kind == "user":
+        guest_id = None
+    elif guest_id is None:
         raise GuestRequired("Send the X-Guest-Id of a known guest (POST /guests) to report timing.")
-    recorded = record_timing(session, TimingInput(tenant_id=tenant_id, guest_id=guest_id, turn_id=turn_id, ttfb_ms=body.ttfb_ms))
+    recorded = record_timing(session, TimingInput(tenant_id=tenant_id, guest_id=guest_id, user_id=principal.user_id,
+                                                  turn_id=turn_id, ttfb_ms=body.ttfb_ms))
     return TimingOut(recorded=recorded)

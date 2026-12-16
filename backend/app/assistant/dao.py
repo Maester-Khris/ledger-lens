@@ -25,15 +25,32 @@ def trace_ids(session: Session, tenant_id: uuid.UUID, turn_ids: Iterable[uuid.UU
 
 def recent_turns(
     session: Session, tenant_id: uuid.UUID, session_id: str, limit: int, guest_id: uuid.UUID | None = None,
+    *, user_id: uuid.UUID | None = None, fingerprint: str | None = None,
 ) -> list[ChatTurn]:
-    """The session's latest turns asked by this guest (None: turns with no guest, as outside demo mode).
-    session_id is client-chosen, so another guest's turns under the same id are never history (N8 H1)."""
-    rows = session.scalars(
-        select(ChatTurn).where(ChatTurn.tenant_id == tenant_id, ChatTurn.session_id == session_id,
-                               ChatTurn.guest_id.is_not_distinct_from(guest_id))
-        .order_by(ChatTurn.created_at.desc()).limit(limit)
-    )
+    """The session's latest turns asked by this user or guest (both None: anonymous turns).
+    session_id is client-chosen, so another caller's turns under the same id are never history (N8 H1); a signed-in
+    user's turns have a null guest_id, so user_id is matched too. With a fingerprint, only turns answered over the
+    same set of allowed documents are replayed."""
+    query = select(ChatTurn).where(ChatTurn.tenant_id == tenant_id, ChatTurn.session_id == session_id,
+                                   ChatTurn.guest_id.is_not_distinct_from(guest_id),
+                                   ChatTurn.user_id.is_not_distinct_from(user_id))
+    if fingerprint is not None:
+        query = query.where(ChatTurn.allowed_fingerprint == fingerprint)
+    rows = session.scalars(query.order_by(ChatTurn.created_at.desc()).limit(limit))
     return list(reversed(list(rows)))
+
+
+def session_binding(
+    session: Session, tenant_id: uuid.UUID, session_id: str,
+) -> tuple[uuid.UUID | None, uuid.UUID | None, str, uuid.UUID | None] | None:
+    """(user_id, guest_id, scope_mode, household_id) of the session's latest bound turn; None if it has none."""
+    row = session.execute(
+        select(ChatTurn.user_id, ChatTurn.guest_id, ChatTurn.scope_mode, ChatTurn.household_id)
+        .where(ChatTurn.tenant_id == tenant_id, ChatTurn.session_id == session_id, ChatTurn.scope_mode.is_not(None))
+        .order_by(ChatTurn.created_at.desc()).limit(1)
+    ).one_or_none()
+    return None if row is None else tuple(row)
+
 
 @dataclass(frozen=True)
 class LatencySummary:
@@ -84,9 +101,9 @@ def find_turn(session: Session, tenant_id: uuid.UUID, turn_id: uuid.UUID) -> Cha
     return turn if turn is not None and turn.tenant_id == tenant_id else None
 
 
-def count_feedback(session: Session, guest_id: uuid.UUID, turn_id: uuid.UUID) -> int:
-    return session.scalar(select(func.count()).select_from(ChatFeedback).where(
-        ChatFeedback.guest_id == guest_id, ChatFeedback.turn_id == turn_id))
+def count_feedback(session: Session, guest_id: uuid.UUID | None, turn_id: uuid.UUID, user_id: uuid.UUID | None = None) -> int:
+    author = ChatFeedback.user_id == user_id if user_id is not None else ChatFeedback.guest_id == guest_id
+    return session.scalar(select(func.count()).select_from(ChatFeedback).where(author, ChatFeedback.turn_id == turn_id))
 
 
 def add_feedback(session: Session, feedback: ChatFeedback) -> uuid.UUID:
@@ -98,7 +115,7 @@ def add_feedback(session: Session, feedback: ChatFeedback) -> uuid.UUID:
 def add_timing(session: Session, row: ChatTurnTiming) -> bool:
     result = session.execute(
         insert(ChatTurnTiming)
-        .values(tenant_id=row.tenant_id, turn_id=row.turn_id, guest_id=row.guest_id, ttfb_ms=row.ttfb_ms)
+        .values(tenant_id=row.tenant_id, turn_id=row.turn_id, guest_id=row.guest_id, user_id=row.user_id, ttfb_ms=row.ttfb_ms)
         .on_conflict_do_nothing(index_elements=["turn_id"])
         .returning(ChatTurnTiming.id)
     )
