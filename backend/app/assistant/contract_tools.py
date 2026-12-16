@@ -4,6 +4,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from app.access.types import Operation
 from app.assistant.tools import RESULT_KEY, ToolContext, ToolOutcome, ToolSpec, scope_violation
 from app.ledger.dao import EntryInput
 from app.ledger.types import Direction
@@ -87,8 +88,8 @@ def _compare(ctx: ToolContext, args: BaseModel) -> ToolOutcome:
 
 def contract_tools() -> list[ToolSpec]:
     return [
-        ToolSpec("get_contract_fields", "Validated fee terms of one contract, with the clause ids to cite.", FieldsArgs, _get_contract_fields),
+        ToolSpec("get_contract_fields", "Validated fee terms of one contract, with the clause ids to cite.", FieldsArgs, _get_contract_fields, Operation.chat_read_client_docs),
         ToolSpec("compare_contract_to_billing",
                  "Compare a client contract's validated fee schedule with what billing charges; returns the annual gap. "
-                 "Cite the result by its cite_as id.", CompareArgs, _compare),
+                 "Cite the result by its cite_as id.", CompareArgs, _compare, Operation.propose_fee),
     ]

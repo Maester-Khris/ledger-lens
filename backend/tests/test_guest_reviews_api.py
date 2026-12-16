@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 from app import config
+from app.access.types import Principal
 from app.assistant import dao as assistant_dao
 from app.assistant.contract_tools import contract_tools
 from app.assistant.tools import ToolContext, execute
@@ -87,7 +88,8 @@ def test_the_agent_compares_billing_with_the_guests_own_decisions(db_session, te
         ctx = ToolContext(session=db_session, tenant_id=tenant_id, session_id="s", turn_id=uuid.uuid4(),
                           embeddings=RecordingEmbeddings(), vector_index=InMemoryVectorIndex(),
                           model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY,
-                          vault_key=config.PII_VAULT_KEY, overlay_guest=guest)
+                          vault_key=config.PII_VAULT_KEY,
+                          principal=Principal(kind="anonymous", tenant_id=tenant_id), overlay_guest=guest)
         return execute(TOOLS["compare_contract_to_billing"], ctx, {"document_id": str(document_id), "as_of": "2026-09-30"})
 
     assert compare(a).result_amount_minor == 40_000  # guest A validated the tiers: comparable, 0.05% gap on tier 2

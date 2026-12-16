@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from sqlalchemy import select
 
+from app.access.types import Principal
 from app.assistant.graph import Answer, ContractSection, NO_EVIDENCE_MESSAGE, build_graph, RECURSION_LIMIT
 from app.assistant.tools import ToolContext, default_tools
 from app.documents import dao as documents_dao
@@ -28,7 +29,8 @@ def _ctx(db_session, tenant_id, embeddings, index):
     import uuid
     from app import config
     return ToolContext(session=db_session, tenant_id=tenant_id, session_id="s1", turn_id=uuid.uuid4(),
-                       embeddings=embeddings, vector_index=index, model=MODEL, hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)
+                       embeddings=embeddings, vector_index=index, model=MODEL, hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY,
+                       principal=Principal(kind="anonymous", tenant_id=tenant_id))
 
 
 def _search_call(query):

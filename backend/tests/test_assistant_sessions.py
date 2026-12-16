@@ -5,6 +5,7 @@ import time
 from langchain_core.messages import AIMessage
 
 from app import config
+from app.access.types import Operation
 from app.assistant import dao
 from app.assistant.graph import Answer
 from app.assistant.models import ChatOutcome
@@ -65,7 +66,8 @@ def test_a_failing_tool_returns_its_connection(migrated_test_database, tenant_id
     def explode(ctx, args):
         raise RuntimeError("tool failed")
 
-    broken = ToolSpec(name="search_contracts", description="always fails", args_model=NoArgs, run=explode)
+    broken = ToolSpec(name="search_contracts", description="always fails", args_model=NoArgs, run=explode,
+                      operation=Operation.chat_read_client_docs)
     model = SlowScriptedChatModel(delay=0, replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {}, "id": "c1"}])])
     final = _ask(factory, _runtime(model, tools=[broken]), tenant_id, "broken-tool")[-1]

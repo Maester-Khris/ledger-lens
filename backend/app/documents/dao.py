@@ -325,11 +325,21 @@ class DocumentTitle:
     title: str
 
 
-def document_titles(session: Session, tenant_id: uuid.UUID, document_id: uuid.UUID | None = None) -> list[DocumentTitle]:
+def document_titles(
+    session: Session,
+    tenant_id: uuid.UUID,
+    document_id: uuid.UUID | None = None,
+    *,
+    allowed_ids: Sequence[uuid.UUID] | None = None,
+) -> list[DocumentTitle]:
     """Id, key and title only, in one query: what the chat needs (list_documents loads versions, events and counts)."""
+    if allowed_ids is not None and not allowed_ids:
+        return []
     query = select(Document.id, Document.document_key, Document.title).where(Document.tenant_id == tenant_id)
     if document_id is not None:
         query = query.where(Document.id == document_id)
+    if allowed_ids is not None:
+        query = query.where(Document.id.in_(allowed_ids))
     return [DocumentTitle(*row) for row in session.execute(query.order_by(Document.created_at.desc()))]
 
 
@@ -339,12 +349,16 @@ def find_documents(
     name: str,
     document_id: uuid.UUID | None = None,
     limit: int = 5,
+    *,
+    allowed_ids: Sequence[uuid.UUID] | None = None,
 ) -> list[DocumentTitle]:
     """Name lookup over title and key, one query.
 
     ponytail: the tsvector is computed per query, with no index; add a stored tsvector and a GIN index past a few
     thousand documents.
     """
+    if allowed_ids is not None and not allowed_ids:
+        return []
     words = re.findall(r"[^\W_]+", name)  # letters and digits only (accents kept): no tsquery operator gets through
     if not words:
         return []
@@ -359,6 +373,8 @@ def find_documents(
     )
     if document_id is not None:
         query = query.where(Document.id == document_id)
+    if allowed_ids is not None:
+        query = query.where(Document.id.in_(allowed_ids))
     query = query.order_by(func.ts_rank(vector, tsquery).desc(), Document.created_at.desc()).limit(limit)
     return [DocumentTitle(*row) for row in session.execute(query)]
 

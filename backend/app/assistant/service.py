@@ -17,6 +17,7 @@ from langgraph.errors import GraphRecursionError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import config
+from app.access.types import Principal
 from app.assistant import dao
 from app.assistant.graph import (FAILED_VERIFICATION_MESSAGE, GRAPH_VERSION, NO_EVIDENCE_MESSAGE, RECURSION_LIMIT, build_graph, prompt_version)
 from app.assistant.models import ChatOutcome, ChatTurn
@@ -226,6 +227,7 @@ async def run_turn(
     ctx = ToolContext(session=None, tenant_id=tenant_id, session_id=session_id, turn_id=turn_id,
                       embeddings=runtime.embeddings, vector_index=runtime.vector_index,
                       model=ModelConfig("openai", model_id, record["prompt_version"], Decimal(0)), hmac_key=hmac_key, vault_key=vault_key,
+                      principal=Principal(kind="anonymous", tenant_id=tenant_id),
                       document_id=document_id, document_title=title, overlay_guest=overlay_guest, question=question)
     state: dict = {}
 
