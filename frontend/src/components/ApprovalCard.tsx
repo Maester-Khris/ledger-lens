@@ -6,6 +6,7 @@ import { formatMinor } from '../lib/money';
 import { formatUtc } from '../lib/time';
 import { useDemoMode } from '../lib/useDemoMode';
 import { StatusPill } from './StatusPill';
+import { openDocumentFile } from '../lib/documentFile';
 import './ApprovalCard.css';
 
 interface ApprovalCardProps {
@@ -99,6 +100,7 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
                     target="_blank"
                     rel="noreferrer"
                     href={documentPageUrl(documentId, invocation.document_version, source.page)}
+                    onClick={(e) => void openDocumentFile(e.currentTarget.href, e)}
                   >
                     p. {source.page}{source.section && ` · ${source.section}`}
                   </a>

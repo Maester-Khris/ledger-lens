@@ -3,6 +3,8 @@ import { GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask, getDocumen
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { documentPageUrl } from '../../api';
 import { clampPage, nextZoom } from '../../lib/viewer';
+import { openDocumentFile } from '../../lib/documentFile';
+import { authHeaders } from '../../lib/session';
 import './DocumentViewer.css';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -41,7 +43,7 @@ export default function DocumentViewer({ documentId, version, page, title, onClo
   const pageNumber = doc ? clampPage(current, doc.numPages) : 1;
 
   useEffect(() => {
-    const task = getDocument({ url });
+    const task = getDocument({ url, httpHeaders: authHeaders() });
     let cancelled = false;
     task.promise
       .then((pdf) => {
@@ -104,7 +106,13 @@ export default function DocumentViewer({ documentId, version, page, title, onClo
           <button type="button" className="pager-btn" aria-label="Zoom in" onClick={() => setZoom((z) => nextZoom(z, 1))}>
             +
           </button>
-          <a className="action-link doc-viewer__link" href={documentPageUrl(documentId, version, pageNumber)} target="_blank" rel="noreferrer">
+          <a
+            className="action-link doc-viewer__link"
+            href={documentPageUrl(documentId, version, pageNumber)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => void openDocumentFile(documentPageUrl(documentId, version, pageNumber), e)}
+          >
             New tab ↗
           </a>
           {onClose && (

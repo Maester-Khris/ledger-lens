@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { type TermFieldDto, type TermsDto, documentPageUrl, getTerms } from '../../api';
 import { LockIcon } from '../Icons';
+import { openDocumentFile } from '../../lib/documentFile';
 
 const GROUPS: { id: string; label: string }[] = [
   { id: 'parties', label: 'Parties' },
@@ -101,6 +102,7 @@ export function ContractProfile({ documentId, onOpenPage }: ContractProfileProps
                           href={documentPageUrl(terms.document_id, terms.version, f.page)}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={(e) => void openDocumentFile(e.currentTarget.href, e)}
                         >
                           Page {f.page} →
                         </a>
