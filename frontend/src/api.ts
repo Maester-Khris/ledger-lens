@@ -67,7 +67,7 @@ export interface UnvalidatedDto {
 
 export type ChatEvent =
   | { type: 'progress'; data: { step: string } }
-  | { type: 'answer' | 'refused' | 'clarify'; data: { text: string; citations: Citation[]; turn_id: string } }
+  | { type: 'answer' | 'refused' | 'clarify'; data: { text: string; citations: Citation[]; turn_id: string; scope?: TurnScope } }
   | { type: 'error'; data: { text: string } }
   | { type: 'unvalidated'; data: UnvalidatedDto };
 
@@ -95,7 +95,7 @@ export function guestId(): Promise<string> {
 }
 
 export async function guestHeaders(): Promise<Record<string, string>> {
-  try { return { 'X-Guest-Id': await guestId() }; } catch { return {}; }
+  try { return { 'X-Guest-Id': await guestId(), ...authHeaders() }; } catch { return { ...authHeaders() }; }
 }
 
 /** GET with the guest header: in the public demo the API merges this guest's own decisions into the answer. */
@@ -105,6 +105,7 @@ async function getWithGuest<T>(url: string): Promise<T> {
 
 async function json<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401) clearSession();
     const problem = (await response.json().catch(() => ({}))) as { detail?: string };
     throw new Error(problem.detail ?? `Request failed (${response.status})`);
   }
@@ -112,11 +113,11 @@ async function json<T>(response: Response): Promise<T> {
 }
 
 export function listDocuments(): Promise<DocumentSummary[]> {
-  return fetch(`${API_BASE}/documents`).then((r) => json<DocumentSummary[]>(r));
+  return fetch(`${API_BASE}/documents`, { headers: authHeaders() }).then((r) => json<DocumentSummary[]>(r));
 }
 
 export function getDocument(id: string): Promise<DocumentDetail> {
-  return fetch(`${API_BASE}/documents/${id}`).then((r) => json<DocumentDetail>(r));
+  return fetch(`${API_BASE}/documents/${id}`, { headers: authHeaders() }).then((r) => json<DocumentDetail>(r));
 }
 
 export function documentKeyFromName(name: string): string {
@@ -132,7 +133,9 @@ export function uploadDocument(file: File): Promise<{ document_id: string }> {
   return fetch(`${API_BASE}/documents`, { method: 'POST', body: form }).then((r) => json<{ document_id: string }>(r));
 }
 
-export interface StreamChatOptions { documentId?: string }
+export interface StreamChatOptions { documentId?: string; householdId?: string }
+
+export interface TurnScope { mode: 'household' | 'wide'; household_id: string | null; household_name: string | null }
 
 // Busy is the server shedding load, so the caller may retry; every other failure is final.
 export class BusyError extends Error {
@@ -144,6 +147,15 @@ export class BusyError extends Error {
   }
 }
 
+export class ChatScopeError extends Error {
+  readonly kind: 'rebind' | 'household-gone';
+  constructor(message: string, kind: 'rebind' | 'household-gone') {
+    super(message);
+    this.name = 'ChatScopeError';
+    this.kind = kind;
+  }
+}
+
 export async function streamChat(
   sessionId: string, message: string, onEvent: (event: ChatEvent) => void, options: StreamChatOptions = {},
 ): Promise<void> {
@@ -151,12 +163,19 @@ export async function streamChat(
   const response = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await guestHeaders()) },
-    body: JSON.stringify({ session_id: sessionId, message, ...(options.documentId ? { document_id: options.documentId } : {}) }),
+    body: JSON.stringify({ session_id: sessionId, message, document_id: options.documentId, ...(options.householdId ? { household_id: options.householdId } : {}) }),
   });
   if (!response.ok || !response.body) {
     // problem+json detail when the API sends one (e.g. the public demo's 429 "try again in N seconds")
     const problem = (await response.json().catch(() => null)) as { type?: string; detail?: string; retry_after?: unknown } | null;
     const detail = problem?.detail ?? `Chat failed (${response.status})`;
+    if (response.status === 401) clearSession();
+    if (response.status === 409 && problem?.type === '/problems/session-binding-mismatch') {
+      throw new ChatScopeError(detail, 'rebind');
+    }
+    if (response.status === 404 && options.householdId) {
+      throw new ChatScopeError(detail, 'household-gone');
+    }
     if (response.status === 503 && problem?.type === '/problems/busy') {
       const header = Number(response.headers.get('Retry-After'));
       const retryAfterSeconds = Number.isFinite(header) && header > 0
@@ -497,3 +516,16 @@ export interface TimelineItemDto {
 export function getTimeline(documentId: string): Promise<TimelineItemDto[]> {
   return getWithGuest<TimelineItemDto[]>(`${API_BASE}/documents/${documentId}/timeline`);
 }
+
+export async function signIn(handle: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ handle }),
+  });
+  const sessionData = await json<UserSession>(response);
+  saveSession(sessionData);
+}
+
+// Imports added to api.ts
+import { authHeaders, clearSession, saveSession, type UserSession } from './lib/session';
