@@ -51,7 +51,7 @@ def test_the_tool_runner_records_the_guest_only_in_demo_mode(db_session, tenant_
 
 def test_a_demo_approval_is_not_recorded_and_stays_with_the_guest(demo, client, db_session, tenant_id, accounts):
     a, b = _guest(client), _guest(client)
-    invocation = _propose(db_session, tenant_id, accounts, uuid.UUID(a["X-Guest-Id"]))
+    invocation = _propose(db_session, tenant_id, accounts, uuid.UUID(a["X-Guest-Id"]), tool="manual_correction")
     assert client.get("/stats", headers=a).json()["approvals_pending"] == 1
     assert client.get("/stats", headers=b).json()["approvals_pending"] == 0
 
@@ -79,6 +79,6 @@ def test_the_guests_timeline_shows_an_unrecorded_approval_and_no_posting(demo, c
 
 
 def test_outside_demo_mode_an_approval_is_recorded(client, db_session, tenant_id, accounts):
-    invocation = _propose(db_session, tenant_id, accounts, uuid.uuid4())
+    invocation = _propose(db_session, tenant_id, accounts, uuid.uuid4(), tool="manual_correction")
     body = client.post(f"/tool-invocations/{invocation.id}/decision", json={"decision": "approved"}).json()
     assert body["recorded"] is True and body["posting_id"] is not None

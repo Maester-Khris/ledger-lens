@@ -267,3 +267,25 @@ def latest_valuation_date(session: Session, household_id: uuid.UUID) -> date | N
 def find_household(session: Session, tenant_id: uuid.UUID, household_id: uuid.UUID) -> Household | None:
     household = session.get(Household, household_id)
     return household if household is not None and household.tenant_id == tenant_id else None
+
+
+def household_linked_account_ids(session: Session, household_id: uuid.UUID) -> set[uuid.UUID]:
+    """All ledger account IDs linked to any client in `household_id`."""
+    return set(
+        session.scalars(
+            select(ClientAccount.account_id)
+            .join(Client, Client.id == ClientAccount.client_id)
+            .where(Client.household_id == household_id)
+        )
+    )
+
+
+def household_revenue_account_ids(session: Session, household_id: uuid.UUID) -> set[uuid.UUID]:
+    """Revenue account IDs of all fee schedules assigned to `household_id`."""
+    return set(
+        session.scalars(
+            select(FeeSchedule.revenue_account_id)
+            .join(HouseholdFeeAssignment, HouseholdFeeAssignment.schedule_id == FeeSchedule.id)
+            .where(HouseholdFeeAssignment.household_id == household_id)
+        )
+    )

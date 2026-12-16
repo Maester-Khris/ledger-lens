@@ -24,10 +24,11 @@ def _guest(db_session, tenant_id):
     return assistant_dao.register_guest(db_session, tenant_id, None)
 
 
-def _propose(db_session, tenant_id, accounts, guest, *, amount=40_000, credit_amount=None):
+def _propose(db_session, tenant_id, accounts, guest, *, amount=40_000, credit_amount=None,
+             tool="compare_contract_to_billing"):
     receivable, income = accounts
     return record_invocation(db_session, InvocationRecord(
-        tenant_id=tenant_id, session_id="ses_demo", tool_name="compare_contract_to_billing", tool_version="1.0.0",
+        tenant_id=tenant_id, session_id="ses_demo", tool_name=tool, tool_version="1.0.0",
         model=MODEL, input={"document_id": str(DOCUMENT), "guest_id": str(guest)},
         result_amount_minor=amount, result_currency="CAD",
         proposed_entries=(EntryInput(receivable.id, Direction.debit, amount),

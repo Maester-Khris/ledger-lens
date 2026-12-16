@@ -17,3 +17,9 @@ class AlreadyDecided(DomainError):
     status = 409
     type_slug = "already-decided"
     title = "This tool invocation has already been decided"
+
+
+class PlacementChanged(DomainError):
+    status = 409
+    type_slug = "placement-changed"
+    title = "Document placement changed since proposal"

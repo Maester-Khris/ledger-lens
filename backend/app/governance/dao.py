@@ -1,6 +1,6 @@
 import dataclasses
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Select, delete, func, select
@@ -48,6 +48,7 @@ def _entries_from_json(data: list[dict]) -> tuple[EntryInput, ...]:
 # A real decision, or a demo guest's own (spec P2+P9). Both expose invocation_id, decision, decided_by, reason,
 # decided_at, posting_id and recorded.
 Decision = ToolInvocationDecision | GuestToolDecision
+ApprovalCheck = Callable[[Session, ToolInvocation], None]
 
 
 def _decisions_join(overlay_guest: uuid.UUID | None
@@ -150,6 +151,7 @@ def decide(
     decided_by: str,
     reason: str | None,
     overlay_guest: uuid.UUID | None = None,
+    before_approval: ApprovalCheck | None = None,
 ) -> Decision:
     invocation = session.get(ToolInvocation, invocation_id)
     if invocation is None or invocation.tenant_id != tenant_id or (
@@ -159,13 +161,17 @@ def decide(
     if not invocation.approval_required:
         raise NotCritical(f"Tool invocation {invocation_id} proposed no ledger posting.")
     if overlay_guest is not None:
-        return _decide_as_guest(session, invocation, decision=decision, reason=reason, guest_id=overlay_guest)
+        return _decide_as_guest(
+            session, invocation, decision=decision, reason=reason, guest_id=overlay_guest, before_approval=before_approval
+        )
     if session.get(ToolInvocationDecision, invocation_id) is not None:
         raise AlreadyDecided(f"Tool invocation {invocation_id} has already been decided.")
 
     with ledger_transaction(session):
         posting_id = None
         if decision is ToolDecision.approved:
+            if before_approval is not None:
+                before_approval(session, invocation)
             posted = create_posting(session, _posting_request(invocation))
             posting_id = posted.posting.id
         record = ToolInvocationDecision(
@@ -180,12 +186,21 @@ def decide(
     return record
 
 
-def _decide_as_guest(session: Session, invocation: ToolInvocation, *, decision: ToolDecision, reason: str | None,
-                     guest_id: uuid.UUID) -> GuestToolDecision:
+def _decide_as_guest(
+    session: Session,
+    invocation: ToolInvocation,
+    *,
+    decision: ToolDecision,
+    reason: str | None,
+    guest_id: uuid.UUID,
+    before_approval: ApprovalCheck | None = None,
+) -> GuestToolDecision:
     """Demo mode: the ledger's own validation runs, nothing is posted, and the decision goes to the guest's overlay."""
     if session.get(GuestToolDecision, (guest_id, invocation.id)) is not None:
         raise AlreadyDecided(f"Tool invocation {invocation.id} has already been decided.")
     if decision is ToolDecision.approved:
+        if before_approval is not None:
+            before_approval(session, invocation)
         check_posting(session, _posting_request(invocation))
     record = GuestToolDecision(guest_id=guest_id, invocation_id=invocation.id, decision=decision, reason=reason)
     session.add(record)

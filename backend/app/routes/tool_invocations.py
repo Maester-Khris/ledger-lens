@@ -14,6 +14,7 @@ from app.governance.models import ToolInvocation
 from app.governance.types import ToolDecision
 from app.ledger.dao import account_labels
 from app.assistant import dao as assistant_dao
+from app.contracts.approval import check_approval
 from app.documents import dao as documents_dao
 from app.retrieval import dao as retrieval_dao
 from app.reporting.dashboard import invalidate_dashboard_stats
@@ -158,7 +159,7 @@ def decide_tool_invocation(
     decision = decide(
         session, tenant_id=tenant_id, invocation_id=invocation_id,
         decision=body.decision, decided_by=decided_by(guest_id), reason=body.reason,
-        overlay_guest=overlay_guest
+        overlay_guest=overlay_guest, before_approval=check_approval,
     )
     invalidate_dashboard_stats(tenant_id)
     return _decision_out(decision)
