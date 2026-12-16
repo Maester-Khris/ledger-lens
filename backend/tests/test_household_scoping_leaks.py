@@ -573,3 +573,41 @@ def test_search_contracts_advisor_b_foreign_ctx_document_id_gets_nothing(db_sess
     ids = lambda doc: _ids_reaching_search(db_session, tenant_id, monkeypatch, w, ctx_document_id=doc)
     assert ids(w.doc_a) == []
     assert ids(w.doc_b) == [w.doc_b]
+
+
+def test_dropped_and_invalid_token_refused_on_scoped_routes(client, db_session, tenant_id, monkeypatch):
+    """Leak 17: outside the demo there is no caller without a valid token, and a bad token is never downgraded to a guest."""
+    from app import config
+
+    monkeypatch.setattr(config, "DEMO_MODE", False)
+    w = make_leak_world(db_session, tenant_id)
+    from tests.test_household_scoping_routes import _give_world_versions
+
+    _give_world_versions(db_session, w)
+    good = _headers(db_session, w.advisor_b)
+    assert client.get("/documents", headers=good).status_code == 200
+    assert client.get(f"/documents/{w.doc_b}", headers=good).status_code == 200
+    guest = {"X-Guest-Id": client.post("/guests").json()["id"]}
+    garbage = {"Authorization": "Bearer garbage"}
+    urls = ["/documents", f"/documents/{w.doc_b}", f"/documents/{w.doc_b}/versions/1/file",
+            f"/documents/{w.doc_b}/terms", f"/documents/{w.doc_b}/timeline"]
+    for headers in ({}, guest, garbage, garbage | guest):
+        for url in urls:
+            assert client.get(url, headers=headers).status_code == 401, (url, headers)
+        chat = client.post("/chat", json={"session_id": "tok-1", "message": "hi"}, headers=headers)
+        assert chat.status_code == 401, headers
+
+
+def test_demo_mode_no_token_regression_unchanged(client, monkeypatch, db_session, tenant_id):
+    """Leak 18: the public demo still serves a tokenless caller everything."""
+    from app import config
+
+    monkeypatch.setattr(config, "DEMO_MODE", True)
+    w = make_leak_world(db_session, tenant_id)
+    from tests.test_household_scoping_routes import _give_world_versions
+
+    _give_world_versions(db_session, w)
+    rows = client.get("/documents").json()
+    assert {str(w.doc_a), str(w.doc_b), str(w.doc_firm), str(w.doc_unassigned)} <= {r["id"] for r in rows}
+    assert client.get(f"/documents/{w.doc_a}").status_code == 200
+    assert client.get("/documents", headers={"Authorization": "Bearer garbage"}).status_code == 401

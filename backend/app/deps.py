@@ -86,7 +86,10 @@ def get_scoped_principal(
     authorization: Annotated[str | None, Header()] = None,
     guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)] = None,
 ) -> Principal:
-    """`get_principal` for the household-scoped routes (chat, document reads), so their sign-in rule has one place."""
+    """`get_principal` for the household-scoped routes (chat, document reads): without a token there is a caller only in
+    the public demo. A presented token must resolve; it is never downgraded to a guest."""
+    if authorization is None and not config.DEMO_MODE:
+        raise Unauthorized("Sign-in required or invalid.")
     return get_principal(session, tenant_id, authorization, guest_id)
 
 
