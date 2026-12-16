@@ -59,6 +59,37 @@ def resolve_token(session: Session, token: str, now: datetime) -> Principal | No
     )
 
 
+def fresh_principal(session: Session, principal: Principal) -> Principal | None:
+    """Re-read a user principal's role/active state from the DB; guests pass through unchanged.
+
+    Returns None when the user row is missing or inactive, so a user deactivated (or
+    role-changed) mid-session is denied/promoted on the next check, not the stale Principal.
+    Scalar columns avoid the identity map masking a change made in another session.
+    """
+    if principal.kind != "user":
+        return principal
+    row = session.execute(
+        select(User.id, User.tenant_id, User.role)
+        .where(User.id == principal.user_id, User.active.is_(True))
+    ).one_or_none()
+    if row is None:
+        return None
+    return Principal(kind="user", tenant_id=row.tenant_id, user_id=row.id, role=row.role)
+
+
+def entitled_households(session: Session, principal: Principal) -> list[tuple[uuid.UUID, str]]:
+    """Entitled households as (id, name) pairs ordered by name, for display/selection."""
+    ids = allowed_households(session, principal)
+    if not ids:
+        return []
+    rows = session.execute(
+        select(Household.id, Household.name)
+        .where(Household.tenant_id == principal.tenant_id, Household.id.in_(ids))
+        .order_by(Household.name)
+    ).all()
+    return [tuple(row) for row in rows]
+
+
 def _tenant_households(session: Session, tenant_id: uuid.UUID) -> list[uuid.UUID]:
     return list(session.scalars(select(Household.id).where(Household.tenant_id == tenant_id)))
 

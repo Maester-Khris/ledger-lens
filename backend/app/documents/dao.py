@@ -1,3 +1,4 @@
+import hashlib
 import re
 import uuid
 from collections.abc import Mapping, Sequence
@@ -10,6 +11,9 @@ from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access import dao as access_dao
+from app.access.matrix import level
+from app.access.types import Level, Operation, Principal
 from app.documents import store, vault
 from app.documents.errors import DocumentNotFound, VersionNotFound
 from app.documents.models import (Document, DocumentDescription, DocumentElement, DocumentPlacement, DocumentVersion,
@@ -68,6 +72,86 @@ def current_placement(session: Session, document_id: uuid.UUID) -> Placement | N
     if row is None:
         return None
     return Placement(scope=row.scope, household_id=row.household_id)
+
+
+# ---------- Visibility resolver (household scoping) ----------
+
+def tenant_document_ids(session: Session, tenant_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(session.scalars(select(Document.id).where(Document.tenant_id == tenant_id)))
+
+
+def allowed_document_set_fingerprint(document_ids: Sequence[uuid.UUID]) -> str:
+    joined = "\n".join(sorted(str(d) for d in document_ids))
+    return hashlib.sha256(joined.encode()).hexdigest()
+
+
+def allowed_document_ids(
+    session: Session,
+    tenant_id: uuid.UUID,
+    principal: Principal,
+    *,
+    household_id: uuid.UUID | None = None,
+) -> list[uuid.UUID]:
+    """Document IDs visible to `principal` now, from current placement + live entitlements.
+
+    Wide mode (household_id=None): every entitled household's client docs, firm docs per the
+    matrix, and unassigned docs only where see_unassigned allows in wide mode. Household mode
+    narrows client docs to the selected household (firm docs stay; unassigned always excluded).
+    A selection outside the principal's entitlements fails closed with []. Guests/anonymous in
+    wide mode keep today's tenant-wide behaviour (including placement-less rows); in household
+    mode they narrow exactly like a user. Users never see placement-less documents.
+    Sorted by str(id) so fingerprints are stable. Recomputed fresh on every call.
+    """
+    if principal.tenant_id != tenant_id:
+        return []
+    principal = access_dao.fresh_principal(session, principal)
+    if principal is None or principal.tenant_id != tenant_id:
+        return []
+    entitled = access_dao.allowed_households(session, principal)
+    if household_id is not None and household_id not in entitled:
+        return []
+
+    if principal.kind in ("guest", "anonymous") and household_id is None:
+        return sorted(tenant_document_ids(session, tenant_id), key=str)
+
+    rows = session.execute(
+        select(_CURRENT_PLACEMENT.c.document_id, _CURRENT_PLACEMENT.c.scope, _CURRENT_PLACEMENT.c.household_id)
+        .join(Document, Document.id == _CURRENT_PLACEMENT.c.document_id)
+        .where(Document.tenant_id == tenant_id)
+    ).all()
+
+    ids: list[uuid.UUID] = []
+    for document_id, scope, placed_household_id in rows:
+        if principal.kind in ("guest", "anonymous"):
+            # Household mode only (wide handled above): selected client's docs + firm.
+            if scope is DocumentScope.firm:
+                ids.append(document_id)
+            elif scope is DocumentScope.client and placed_household_id == household_id:
+                ids.append(document_id)
+            continue
+        if scope is DocumentScope.client:
+            if placed_household_id in entitled and (
+                household_id is None or placed_household_id == household_id
+            ):
+                ids.append(document_id)
+        elif scope is DocumentScope.firm:
+            if level(principal.role, Operation.read_firm_docs) is not Level.none:
+                ids.append(document_id)
+        elif scope is DocumentScope.unassigned:
+            if household_id is None and level(principal.role, Operation.see_unassigned) is not Level.none:
+                ids.append(document_id)
+    return sorted(ids, key=str)
+
+
+def document_is_visible(
+    session: Session,
+    tenant_id: uuid.UUID,
+    principal: Principal,
+    document_id: uuid.UUID,
+    *,
+    household_id: uuid.UUID | None = None,
+) -> bool:
+    return document_id in set(allowed_document_ids(session, tenant_id, principal, household_id=household_id))
 
 
 def _document(
