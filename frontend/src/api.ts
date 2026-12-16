@@ -1,3 +1,4 @@
+import { authHeaders, clearSession, saveSession, type UserSession } from './lib/session';
 // VITE_API_BASE is the deployed API origin (set in Vercel, baked in at build time); unset means the local Vite /api proxy.
 export function normalizeApiBase(raw: string | undefined): string {
   return (raw ?? '/api').replace(/\/+$/, '');
@@ -526,6 +527,3 @@ export async function signIn(handle: string): Promise<void> {
   const sessionData = await json<UserSession>(response);
   saveSession(sessionData);
 }
-
-// Imports added to api.ts
-import { authHeaders, clearSession, saveSession, type UserSession } from './lib/session';
