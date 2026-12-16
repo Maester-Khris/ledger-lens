@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { SparkleIcon } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { ApprovalCard } from '../components/ApprovalCard';
-import { BusyError, type ChatEvent, type Citation, type ToolInvocationDto, type DocumentSummary, type UnvalidatedDto, listDocuments, streamChat, listToolInvocations } from '../api';
+import { BusyError, ChatScopeError, type ChatEvent, type Citation, type ToolInvocationDto, type DocumentSummary, type UnvalidatedDto, type TurnScope, listDocuments, streamChat, listToolInvocations } from '../api';
 import { DocumentCards } from '../components/workspace/DocumentCards';
 import { ScopeChip } from '../components/workspace/ScopeChip';
 import { DocumentPanel, type PanelTab } from '../components/workspace/DocumentPanel';
@@ -13,6 +13,9 @@ import { AuditLog } from '../components/workspace/AuditLog';
 import { LedgerTimeline } from '../components/workspace/LedgerTimeline';
 import { UnvalidatedNotice } from '../components/workspace/UnvalidatedNotice';
 import { DocumentViewer } from '../components/DocumentViewer';
+import { AccessBar } from '../components/workspace/AccessBar';
+import { searchedFooter } from '../lib/chatScope';
+import { loadSession } from '../lib/session';
 import { busyMessage, isWaiting, nextBusyStep } from '../lib/busy';
 import { startersFor } from '../lib/starters';
 import { citationTarget, type ViewerTarget } from '../lib/viewer';
@@ -49,6 +52,7 @@ type Turn = {
   citations: Citation[];
   unvalidated: UnvalidatedDto[];
   turnId: string | null;
+  scope?: TurnScope;
 };
 
 interface CitationCardProps {
@@ -115,6 +119,7 @@ export function Chat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [indexedCount, setIndexedCount] = useState<number | null>(null);
   const [viewer, setViewer] = useState<ViewerTarget | null>(null);
+  const [householdId, setHouseholdId] = useState<string | null>(null);
 
   const tabs: PanelTab[] = [
     ...(scopeId ? [
@@ -188,12 +193,12 @@ export function Chat() {
       if (event.type === 'progress') updateLast({ step: event.data.step });
       else if (event.type === 'unvalidated') setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, unvalidated: [...t.unvalidated, event.data] } : t)));
       else if (event.type === 'error') updateLast({ outcome: 'error', text: event.data.text });
-      else updateLast({ outcome: event.type, text: event.data.text, citations: event.data.citations, turnId: event.data.turn_id });
+      else updateLast({ outcome: event.type, text: event.data.text, citations: event.data.citations, turnId: event.data.turn_id, scope: event.data.scope });
     };
     try {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          await streamChat(sessionId, question, onEvent, { documentId: scopeId ?? undefined });
+          await streamChat(sessionId, question, onEvent, { documentId: scopeId ?? undefined, householdId: householdId ?? undefined });
           break;
         } catch (error) {
           if (error instanceof BusyError) {
@@ -209,6 +214,15 @@ export function Chat() {
               continue;
             }
             updateLast({ notice: null, outcome: 'error', text: busyMessage(until, current) });
+            break;
+          }
+          if (error instanceof ChatScopeError) {
+            if (error.kind === 'household-gone') setHouseholdId(null);
+            setSessionId(newSessionId());
+            setInputValue(question);
+            updateLast({ outcome: 'error', text: error.kind === 'rebind'
+              ? 'This conversation belonged to a different scope. A new session is ready: send your message again.'
+              : 'That household is no longer available. Scope is back to all households: send your message again.' });
             break;
           }
           updateLast({ outcome: 'error', text: error instanceof Error ? error.message : 'Chat failed' });
@@ -282,6 +296,8 @@ export function Chat() {
             </p>
           </form>
 
+          <AccessBar householdId={householdId} onHouseholdChange={(id) => { setHouseholdId(id); startConversation(null); }} />
+
           {!cardsOpen && (
             <ScopeChip
               title={scoped?.title ?? null}
@@ -346,6 +362,9 @@ export function Chat() {
                       </>
                     )}
                     {turn.turnId && <FeedbackControl key={turn.turnId} turnId={turn.turnId} />}
+                    {searchedFooter(turn.scope, loadSession() !== null) && (
+                      <p className="chat-composer-footnote" data-testid="chat-searched">{searchedFooter(turn.scope, loadSession() !== null)}</p>
+                    )}
                   </div>
                 </div>
               ))}
