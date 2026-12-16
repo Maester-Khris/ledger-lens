@@ -107,6 +107,8 @@ import pytest
 from app import config
 from app.documents import dao as documents_dao
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 def test_tracing_disabled_handler_is_none(client, session_factory, db_session, tenant_id):
     embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
     version = parsed_version(db_session, tenant_id, texts=("x",))

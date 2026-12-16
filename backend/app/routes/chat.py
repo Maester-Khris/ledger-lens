@@ -16,7 +16,7 @@ from app.assistant.feedback import MAX_COMMENT_LENGTH, FeedbackInput, record_fee
 from app.assistant.models import FeedbackRating
 from app.assistant.service import AssistantRuntime, authorize_turn, run_turn
 from app.assistant.timing import TimingInput, record_timing
-from app.deps import get_guest_id, get_overlay_guest, get_principal, get_session, get_tenant_id, limit_chat, take_turn_slot
+from app.deps import get_guest_id, get_overlay_guest, get_principal, get_scoped_principal, get_session, get_tenant_id, limit_chat, take_turn_slot
 from app.errors import GuestRequired
 from app.ledger.db import SessionLocal
 
@@ -65,7 +65,7 @@ async def chat(
     overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
     runtime: Annotated[AssistantRuntime, Depends(get_assistant_runtime)],
     session_factory: Annotated[sessionmaker, Depends(get_session_factory)],
-    principal: Annotated[Principal, Depends(get_principal)],
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
 ) -> StreamingResponse:
     with session_factory() as session:
         authorize_turn(session, tenant_id, principal, guest_id, body.session_id, body.household_id, body.document_id)

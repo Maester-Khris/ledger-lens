@@ -8,6 +8,8 @@ from app.documents.models import DocumentElement
 from app.documents.redact import PiiSpan, apply_redaction
 from app.documents.types import ElementKind, VersionStage
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 FIXTURE = Path(__file__).parent / "fixtures" / "documents" / "client_agreement.pdf"
 
 

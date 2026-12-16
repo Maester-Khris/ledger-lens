@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.access import dao as access_dao
 from app.access.types import Principal
-from app.deps import DECIDED_BY, get_principal, get_session, get_tenant_id
+from app.deps import DECIDED_BY, get_scoped_principal, get_session, get_tenant_id
 from app.documents import dao, store
 from app.billing.errors import HouseholdNotFound
 from app.documents.errors import DocumentNotFound
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 write_router = APIRouter(prefix="/documents", tags=["documents"])  # not mounted in the public demo (DEMO_MODE)
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
-PrincipalDep = Annotated[Principal, Depends(get_principal)]
+PrincipalDep = Annotated[Principal, Depends(get_scoped_principal)]
 PREVIEW_ELEMENTS = 5
 DOCUMENT_KEY_PATTERN = r"^[a-z0-9][a-z0-9-]{1,63}$"
 

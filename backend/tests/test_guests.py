@@ -12,6 +12,10 @@ from tests.fakes import RecordingEmbeddings, ScriptedChatModel
 from tests.test_api_chat import _override, _runtime
 from tests.test_contracts_compare import _contract
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 
 def _refusing_model() -> ScriptedChatModel:
     return ScriptedChatModel(replies=[

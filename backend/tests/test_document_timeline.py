@@ -8,6 +8,10 @@ from tests.test_assistant_contract_tools import _ctx
 from tests.test_contracts_compare import _contract
 from app.assistant.tools import execute
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 T0 = datetime(2026, 9, 1, tzinfo=timezone.utc)
 
 

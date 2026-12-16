@@ -3,6 +3,8 @@ import pytest
 from app import config, deps
 from app.rate_limit import SlidingWindowLimiter, admit
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 
 class FakeClock:
     def __init__(self) -> None:

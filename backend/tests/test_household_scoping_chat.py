@@ -139,6 +139,7 @@ def test_switching_household_in_the_same_session_is_refused(client, session_fact
     assert "first-question-marker" not in "\n".join(model.prompts)
 
 
+@pytest.mark.usefixtures("no_token_allowed")
 @pytest.mark.parametrize("intruder", ["advisor_b", None])
 def test_nobody_else_can_continue_a_signed_in_users_session(client, session_factory, db_session, world, intruder):
     """Including an anonymous caller: a user turn has a null guest_id, as an anonymous turn does."""

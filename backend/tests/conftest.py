@@ -70,6 +70,15 @@ def client(session_factory, tenant_id):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture
+def no_token_allowed(monkeypatch):
+    """For tests written before the scoped routes required sign-in, which test something else: those routes resolve a
+    tokenless caller as `get_principal` does. Nothing else changes (no demo mode, so uploads and rate limits are as usual)."""
+    from app import deps
+    from app.main import app
+    monkeypatch.setitem(app.dependency_overrides, deps.get_scoped_principal, deps.get_principal)
+
+
 from cryptography.fernet import Fernet  # noqa: E402
 
 

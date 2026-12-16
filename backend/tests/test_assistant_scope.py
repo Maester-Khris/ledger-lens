@@ -19,6 +19,10 @@ from tests.fakes import RecordingEmbeddings, ScriptedChatModel
 from tests.test_api_chat import _override, _runtime
 from tests.test_retrieval_index import parsed_version
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 TOOLS = {spec.name: spec for spec in default_tools() + contract_tools()}
 
 

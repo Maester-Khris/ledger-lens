@@ -80,6 +80,16 @@ def get_principal(
     return principal
 
 
+def get_scoped_principal(
+    session: Annotated[Session, Depends(get_session)],
+    tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
+    authorization: Annotated[str | None, Header()] = None,
+    guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)] = None,
+) -> Principal:
+    """`get_principal` for the household-scoped routes (chat, document reads), so their sign-in rule has one place."""
+    return get_principal(session, tenant_id, authorization, guest_id)
+
+
 def decided_by(guest_id: uuid.UUID | None) -> str:
     return f"guest:{str(guest_id)[:8]}" if guest_id is not None else DECIDED_BY
 

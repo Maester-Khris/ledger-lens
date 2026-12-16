@@ -11,6 +11,10 @@ from app.contracts.types import FieldRouting, ReviewDecision
 from tests.support import build_fee_scenario
 from tests.test_contracts_compare import _contract
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 ON = date(2026, 9, 30)
 
 

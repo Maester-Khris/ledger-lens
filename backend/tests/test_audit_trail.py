@@ -7,6 +7,10 @@ from app.retrieval.vector_index import InMemoryVectorIndex
 from tests.fakes import RecordingEmbeddings, ScriptedChatModel
 from tests.test_api_chat import _override, _runtime
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 
 def _chat(client, session_factory, session_id):
     model = ScriptedChatModel(replies=[

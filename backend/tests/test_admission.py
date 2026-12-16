@@ -18,6 +18,8 @@ from app.assistant.service import TurnEvent
 from app.documents import dao as documents_dao
 from app.rate_limit import SlidingWindowLimiter
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 BODY = {"session_id": "s-x3", "message": "How often are fees billed?"}
 BUSY_DETAIL = "The assistant is busy right now; try again in {n} seconds."
 

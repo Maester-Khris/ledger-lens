@@ -13,6 +13,10 @@ from tests.test_api_chat import _events, _override
 from tests.test_contracts_compare import _contract
 from tests.test_retrieval_index import parsed_version
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 
 def _runtime(model, embeddings=None, index=None):
     return AssistantRuntime(chat_model=model, embeddings=embeddings or RecordingEmbeddings(),

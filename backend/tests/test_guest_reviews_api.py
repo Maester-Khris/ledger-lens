@@ -64,6 +64,7 @@ def test_a_demo_decision_without_a_known_guest_is_refused(demo, client, db_sessi
     assert db_session.get(FieldReview, (run.id, "fee_method")) is None
 
 
+@pytest.mark.usefixtures("no_token_allowed")
 def test_turning_demo_mode_off_ignores_the_overlays(client, db_session, tenant_id, monkeypatch):
     version, run = _run(db_session, tenant_id)
     monkeypatch.setattr(config, "DEMO_MODE", True)

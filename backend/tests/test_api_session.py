@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timedelta, timezone
 import uuid
 from typing import Annotated
@@ -98,6 +99,7 @@ def test_bearer_token_resolves_to_the_user(session_factory, db_session, tenant_i
     }
 
 
+@pytest.mark.usefixtures("no_token_allowed")
 def test_no_token_still_works_as_anonymous_or_guest(client, session_factory, tenant_id, monkeypatch):
     assert client.get("/documents").status_code == 200
 
