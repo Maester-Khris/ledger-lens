@@ -301,18 +301,37 @@ class DocumentRow:
     events: list[VersionEvent]
     element_count: int
     description: str | None = None
+    household_id: uuid.UUID | None = None  # from current placement, not frozen column
 
 
 def _row(session: Session, document: Document) -> DocumentRow:
     version = session.scalars(
         select(DocumentVersion).where(DocumentVersion.document_id == document.id).order_by(DocumentVersion.version.desc())
     ).first()
+    if version is None:
+        raise DocumentNotFound(f"Document {document.id} has no versions.")
     count = session.scalar(select(func.count()).select_from(DocumentElement).where(DocumentElement.version_id == version.id))
     description = session.scalar(select(DocumentDescription.description).where(DocumentDescription.document_id == document.id))
-    return DocumentRow(document, version, version_events(session, version.id), count, description)
+    # household_id comes from current placement (authority for visibility and billing), not frozen column
+    placement = current_placement(session, document.id)
+    return DocumentRow(document, version, version_events(session, version.id), count, description,
+                       household_id=placement.household_id if placement else None)
 
 
-def list_documents(session: Session, tenant_id: uuid.UUID) -> list[DocumentRow]:
+def list_documents(session: Session, tenant_id: uuid.UUID, allowed_ids: list[uuid.UUID] | None = None) -> list[DocumentRow]:
+    """List documents, optionally scoped to a pre-filtered set of allowed document IDs.
+
+    If allowed_ids is provided, only documents in that set are returned (already sorted by str(id)).
+    If None, returns all tenant documents (legacy behavior, used for guests in wide mode or tests).
+    """
+    if allowed_ids is not None:
+        if not allowed_ids:
+            return []
+        documents = session.scalars(
+            select(Document).where(Document.tenant_id == tenant_id, Document.id.in_(allowed_ids))
+            .order_by(Document.created_at.desc())
+        )
+        return [_row(session, document) for document in documents]
     # ponytail: N+1 queries per document; fine for a handful of contracts, one grouped query when it isn't
     documents = session.scalars(select(Document).where(Document.tenant_id == tenant_id).order_by(Document.created_at.desc()))
     return [_row(session, document) for document in documents]

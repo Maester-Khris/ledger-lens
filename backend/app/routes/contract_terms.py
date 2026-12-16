@@ -8,8 +8,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access.types import Principal
 from app.contracts import dao as contracts_dao
-from app.deps import get_overlay_guest, get_session, get_tenant_id
+from app.deps import get_overlay_guest, get_principal, get_session, get_tenant_id
 from app.documents import dao as documents_dao
 from app.documents.errors import DocumentNotFound
 
@@ -56,13 +57,19 @@ class TermsOut(BaseModel):
 
 
 @router.get("/{document_id}/terms", response_model=TermsOut)
-def get_terms(document_id: uuid.UUID, session: Annotated[Session, Depends(get_session)],
-              tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
-              overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)]) -> TermsOut:
+def get_terms(
+    document_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_session)],
+    tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
+    principal: Annotated[Principal, Depends(get_principal)],
+    overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
+) -> TermsOut:
+    # Visibility check: 404 for out-of-scope (identical to missing)
+    if not documents_dao.document_is_visible(session, tenant_id, principal, document_id):
+        raise DocumentNotFound(f"Document {document_id} does not exist.")
     view = contracts_dao.terms_view(session, tenant_id, document_id, date.today(), overlay_guest)
     if view is None:
         raise DocumentNotFound(f"Document {document_id} does not exist.")
-    # ponytail: detokenises for the single demo user, like the document preview; gate on permissions once auth exists
     quotes = documents_dao.reveal(session, tenant_id, [f.quote for f in view.fields], config.require("PII_VAULT_KEY"))
     fields = [TermFieldOut(**(asdict(f) | {"quote": q})) for f, q in zip(view.fields, quotes)]
     return TermsOut(
