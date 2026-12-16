@@ -73,7 +73,7 @@
 
 .sidebar__status-dot--connected {
   background: var(--accent-on-dark);
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+  box-shadow: 0 0 0 3px rgba(239, 198, 94, 0.18);
 }
 
 .sidebar__status-dot--checking {

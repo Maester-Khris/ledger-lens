@@ -1,7 +1,7 @@
 /* Degraded-state variants not covered by the all-healthy status.html snapshot in src/redesign.css. */
 .pub-banner-pill--warn {
-  background: rgba(217, 119, 6, 0.14);
-  border-color: rgba(217, 119, 6, 0.34);
+  background: rgba(234, 88, 12, 0.14);
+  border-color: rgba(234, 88, 12, 0.34);
   color: var(--warn-dot);
 }
 
@@ -10,7 +10,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--warn-dot);
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
   flex-shrink: 0;
 }
 

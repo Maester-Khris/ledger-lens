@@ -84,5 +84,5 @@
   outline: none;
   background: var(--bg-surface);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(13, 92, 70, 0.12);
+  box-shadow: 0 0 0 3px rgba(138, 100, 20, 0.12);
 }

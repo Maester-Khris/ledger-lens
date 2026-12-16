@@ -283,19 +283,19 @@ function FlowSvg({ l, animate, id }: FlowSvgProps) {
           <circle cx="1" cy="1" r="0.85" fill="rgba(255,255,255,0.045)" />
         </pattern>
         <linearGradient id={`core-bg-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#13221c" />
-          <stop offset="100%" stopColor="#0f1714" />
+          <stop offset="0%" stopColor="#0e2238" />
+          <stop offset="100%" stopColor="#071423" />
         </linearGradient>
         <radialGradient id={`halo-${id}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(52, 211, 153, 0.14)" />
-          <stop offset="100%" stopColor="rgba(52, 211, 153, 0)" />
+          <stop offset="0%" stopColor="rgba(239, 198, 94, 0.14)" />
+          <stop offset="100%" stopColor="rgba(239, 198, 94, 0)" />
         </radialGradient>
         <marker id={`arr-${id}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M1.5 1.5 L8.5 5 L1.5 8.5" fill="none" stroke="#34d399" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M1.5 1.5 L8.5 5 L1.5 8.5" fill="none" stroke="#efc65e" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </marker>
       </defs>
 
-      {/* Subtle architectural dot grid & emerald ambient halo behind the governance boundary */}
+      {/* Subtle architectural dot grid & brass ambient halo behind the governance boundary */}
       <rect x="0" y="0" width={l.vb[0]} height={l.footerRuleY} fill={`url(#grid-${id})`} />
       <ellipse
         cx={frame.x + frame.w / 2}
@@ -351,7 +351,7 @@ function FlowSvg({ l, animate, id }: FlowSvgProps) {
       <path
         d={`M${frame.x + 17.2} ${frame.y + l.frameHeaderH / 2 + 0.2} l2 2 3.8-4`}
         fill="none"
-        stroke="#041f17"
+        stroke="#241a05"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -436,7 +436,7 @@ function FlowSvg({ l, animate, id }: FlowSvgProps) {
           <path
             d={`M${step3.x + 19} ${step3.y + step3.h / 2 + 0.5} l3.2 3.2 6.8-7`}
             fill="none"
-            stroke="#34d399"
+            stroke="#efc65e"
             strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -459,7 +459,7 @@ function FlowSvg({ l, animate, id }: FlowSvgProps) {
           <path
             d={`M${cx3 - 5} ${step3.y + 30.5} l3.2 3.2 6.8-7`}
             fill="none"
-            stroke="#34d399"
+            stroke="#efc65e"
             strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"

@@ -25,7 +25,7 @@
 .pg-step__btn:disabled { cursor: default; }
 .pg-step__dot { position: relative; z-index: 1; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-surface); border: 2px solid var(--border-strong); font-size: 12.5px; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
 .pg-step__label { font-size: 11.5px; text-align: center; }
-.pg-step--done .pg-step__dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pg-step--done .pg-step__dot { background: var(--accent); border-color: var(--accent); color: #ffffff; }
 .pg-step--current .pg-step__dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .pg-step--current .pg-step__label { color: var(--ink); font-weight: 600; }
 .pg-step--stop .pg-step__dot { border-color: var(--danger-dot); color: var(--danger-text); background: var(--danger-bg); }
@@ -46,7 +46,7 @@
 .pg-hash { display: inline-block; max-width: 100%; }
 .pg-quote { margin: 4px 0 10px; padding: 8px 12px; background: var(--bg-inset); border-radius: var(--radius-sm); font-size: 13px; }
 
-.pg-sheet { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 18px; box-shadow: var(--shadow-xs); }
+.pg-sheet { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 18px; box-shadow: var(--shadow-xs); }
 .pg-sheet__head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
 .pg-para { padding: 8px 10px; margin: 0 -10px; border-radius: var(--radius-xs); font-size: 14px; }
 .pg-para p { margin: 0; }
@@ -85,7 +85,7 @@
 .pg-reveal--caught { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
 .pg-reveal--missed { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
 
-.pg-receipt { border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 14px 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.pg-receipt { border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 14px 16px; background: var(--bg-surface); box-shadow: var(--shadow-sm); }
 .pg-receipt__head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .pg-row--changed { background: var(--danger-bg); }
 .pg-break-it { margin-top: 16px; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); }

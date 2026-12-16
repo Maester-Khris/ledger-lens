@@ -13,7 +13,7 @@
 }
 
 .lp-loop {
-  background: rgba(21, 26, 29, 0.92);
+  background: rgba(18, 39, 64, 0.92);
   border: 1px solid var(--chrome-border);
   border-radius: var(--radius-lg);
   padding: 20px;
@@ -248,37 +248,37 @@
 .lp-flow-narrow { display: none; }
 .lp-flow-eyebrow { font: 600 10.5px var(--font-mono); letter-spacing: 0.13em; text-transform: uppercase; fill: var(--accent-on-dark); }
 .lp-flow-card { fill: var(--chrome-surface); stroke: var(--chrome-border); stroke-width: 1; }
-.lp-flow-card-glow { fill: rgba(52, 211, 153, 0.09); stroke: var(--accent-on-dark); stroke-width: 1.35; }
+.lp-flow-card-glow { fill: rgba(239, 198, 94, 0.09); stroke: var(--accent-on-dark); stroke-width: 1.35; }
 .lp-flow-role { font: 600 10px var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; fill: var(--chrome-muted); }
 .lp-flow-role--sm { font-size: 9px; }
-.lp-flow-tag { font: 500 9.5px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; fill: rgba(182, 189, 194, 0.58); }
+.lp-flow-tag { font: 500 9.5px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; fill: rgba(175, 192, 212, 0.58); }
 .lp-flow-tag--sm { font-size: 8.5px; }
 .lp-flow-name { font: 600 14.5px var(--font-sans); fill: var(--chrome-text); }
 .lp-flow-name--sm { font-size: 12.5px; }
 .lp-flow-detail { font: 400 11px var(--font-mono); fill: var(--chrome-muted); }
 .lp-flow-detail--sm { font-size: 9.5px; }
-.lp-flow-line { fill: none; stroke: rgba(52, 211, 153, 0.42); stroke-width: 1.4; stroke-dasharray: 4 5; }
-.lp-flow-line--inner { stroke: rgba(52, 211, 153, 0.52); stroke-dasharray: 3 4; }
-.lp-flow-frame { stroke: rgba(52, 211, 153, 0.45); stroke-width: 1.25; }
-.lp-flow-frame-divider { stroke: rgba(52, 211, 153, 0.18); stroke-width: 1; }
+.lp-flow-line { fill: none; stroke: rgba(239, 198, 94, 0.42); stroke-width: 1.4; stroke-dasharray: 4 5; }
+.lp-flow-line--inner { stroke: rgba(239, 198, 94, 0.52); stroke-dasharray: 3 4; }
+.lp-flow-frame { stroke: rgba(239, 198, 94, 0.45); stroke-width: 1.25; }
+.lp-flow-frame-divider { stroke: rgba(239, 198, 94, 0.18); stroke-width: 1; }
 .lp-flow-brand-sq { fill: var(--accent-on-dark); }
 .lp-flow-title { font-family: var(--font-sans); font-weight: 700; fill: #fff; }
 .lp-flow-sub { font-family: var(--font-mono); fill: var(--accent-on-dark); }
 .lp-flow-socket { fill: var(--chrome-bg); stroke: var(--accent-on-dark); stroke-width: 1.4; }
-.lp-flow-barrier { stroke: rgba(52, 211, 153, 0.36); stroke-width: 1.2; stroke-dasharray: 4 4; }
-.lp-flow-stage { fill: rgba(21, 26, 29, 0.88); stroke: var(--chrome-border); stroke-width: 1; }
-.lp-flow-stage-glow { fill: rgba(52, 211, 153, 0.10); stroke: var(--accent-on-dark); stroke-width: 1.3; }
+.lp-flow-barrier { stroke: rgba(239, 198, 94, 0.36); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.lp-flow-stage { fill: rgba(18, 39, 64, 0.88); stroke: var(--chrome-border); stroke-width: 1; }
+.lp-flow-stage-glow { fill: rgba(239, 198, 94, 0.10); stroke: var(--accent-on-dark); stroke-width: 1.3; }
 .lp-flow-stage-num { font: 600 9.5px var(--font-mono); letter-spacing: 0.1em; fill: var(--accent-on-dark); }
 .lp-flow-stage-name { font-family: var(--font-sans); font-weight: 600; fill: var(--chrome-text); }
-.lp-flow-gate { fill: rgba(16, 185, 129, 0.08); stroke: rgba(52, 211, 153, 0.58); stroke-width: 1.3; }
-.lp-flow-gate-glow { fill: rgba(52, 211, 153, 0.18); stroke: var(--accent-on-dark); stroke-width: 1.6; }
+.lp-flow-gate { fill: rgba(201, 151, 43, 0.08); stroke: rgba(239, 198, 94, 0.58); stroke-width: 1.3; }
+.lp-flow-gate-glow { fill: rgba(239, 198, 94, 0.18); stroke: var(--accent-on-dark); stroke-width: 1.6; }
 .lp-flow-gate-name { font: 700 14px var(--font-sans); fill: #fff; }
 .lp-flow-gate-meta { font: 400 11px var(--font-sans); fill: var(--chrome-text-secondary); }
-.lp-flow-seal { fill: rgba(16, 185, 129, 0.14); stroke: rgba(52, 211, 153, 0.7); stroke-width: 1.2; }
+.lp-flow-seal { fill: rgba(201, 151, 43, 0.14); stroke: rgba(239, 198, 94, 0.7); stroke-width: 1.2; }
 .lp-flow-seal-ring { fill: none; stroke: var(--accent-on-dark); stroke-width: 1.4; }
-.lp-flow-pill-badge { fill: rgba(16, 185, 129, 0.14); stroke: rgba(52, 211, 153, 0.45); stroke-width: 1; }
+.lp-flow-pill-badge { fill: rgba(201, 151, 43, 0.14); stroke: rgba(239, 198, 94, 0.45); stroke-width: 1; }
 .lp-flow-pill-badge-text { font: 600 8.8px var(--font-mono); letter-spacing: 0.09em; fill: var(--accent-on-dark); }
-.lp-flow-dot { fill: var(--accent-on-dark); filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.92)); }
+.lp-flow-dot { fill: var(--accent-on-dark); filter: drop-shadow(0 0 5px rgba(239, 198, 94, 0.92)); }
 .lp-flow-footer-rule { stroke: rgba(255, 255, 255, 0.07); stroke-width: 1; }
 .lp-flow-status-dot { fill: var(--accent-on-dark); }
 .lp-flow-caption { font-family: var(--font-sans); font-weight: 500; fill: var(--chrome-text); }
