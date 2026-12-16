@@ -19,6 +19,7 @@ from app.contracts.models import ExtractedField, ExtractionRun, FieldLabel, Fiel
 from app.contracts.types import FieldRouting, ReviewDecision
 from app.documents import dao as documents_dao
 from app.documents.models import Document, DocumentVersion
+from app.documents.types import DocumentScope
 from datetime import date, datetime
 from app.billing import dao as billing_dao
 from app.billing.errors import NoScheduleAssigned
@@ -552,7 +553,9 @@ def terms_view(session: Session, tenant_id: uuid.UUID, document_id: uuid.UUID, o
     version_no = documents_dao.version_number(session, version_id)
     household = None
     schedule = None
-    if document.household_id is not None and (row := billing_dao.find_household(session, tenant_id, document.household_id)):
+    placement = documents_dao.current_placement(session, document_id)
+    hh_id = placement.household_id if placement is not None and placement.scope is DocumentScope.client else None
+    if hh_id is not None and (row := billing_dao.find_household(session, tenant_id, hh_id)):
         household = (row.id, row.name)
         schedule = _schedule_in_effect(session, row.id, on)
     run = _latest_run(session, version_id)
