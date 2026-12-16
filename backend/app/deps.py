@@ -159,10 +159,9 @@ async def take_turn_slot() -> AsyncIterator[Slot]:
     dependencies resolve, and a refused turn must write nothing and use none of the guest's rate-limit allowance.
     Async on purpose: FastAPI runs a sync generator dependency in its thread pool, so the count would change on a worker
     thread here and on the event loop in _TurnStream, and an unlocked += / -= across threads can lose an update for good.
-    Releases only when an exception passes through it (a later dependency or the route failed before a response
-    existed). Once a response exists, the response owns the slot. This relies only on exceptions reaching a yield
-    dependency, which every FastAPI version does, and not on when its normal exit runs (that differs between 0.115 and
-    0.143)."""
+    Releases on any exit, including the normal one after a 422 (body validation fails without an exception reaching
+    this generator), unless a _TurnStream took the slot over (handed_off). The flag matters because the normal exit runs
+    before the response is sent on some FastAPI versions and after it on others."""
     limit = config.CHAT_MAX_IN_FLIGHT
     try:
         slot = admission.admit(limit)
@@ -171,6 +170,6 @@ async def take_turn_slot() -> AsyncIterator[Slot]:
         raise AssistantBusy(admission.retry_after_seconds(config.CHAT_BUSY_RETRY_SECONDS))
     try:
         yield slot
-    except BaseException:
-        slot.release()
-        raise
+    finally:
+        if not slot.handed_off:
+            slot.release()

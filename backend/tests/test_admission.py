@@ -255,3 +255,11 @@ def test_a_busy_refusal_is_a_warning_not_an_error_log(client, held_slot, caplog)
     with caplog.at_level("WARNING"):
         assert client.post("/chat", json=BODY).status_code == 503
     assert [r.levelname for r in caplog.records if "busy" in r.getMessage()] == ["WARNING"]
+
+
+@pytest.mark.parametrize("body", [{}, {"session_id": "s", "message": ""}, {**BODY, "unexpected": 1}])
+def test_a_body_that_fails_validation_releases_its_slot(client, body):
+    assert client.post("/chat", json=body).status_code == 422
+    leaked = admission.in_flight()
+    admission._in_flight = 0 if leaked else admission._in_flight  # keep one failure from cascading into the next test
+    assert leaked == 0

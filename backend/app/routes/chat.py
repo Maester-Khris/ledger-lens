@@ -48,6 +48,7 @@ class _TurnStream(StreamingResponse):
     def __init__(self, content: AsyncIterator[str], slot: Slot, **kwargs: object) -> None:
         super().__init__(content, **kwargs)  # type: ignore[arg-type]
         self.slot = slot
+        slot.handed_off = True
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
