@@ -2,16 +2,17 @@
 
 import json
 import urllib.parse
-from typing import Callable
+from typing import Any, Callable, Literal
 
-from app.ports.accounting import AccountingPort, CreditMemoRequest, RefundReceiptRequest
+from app.ports.accounting import AccountingDocument, CreditMemoRequest, RefundReceiptRequest
 from app.ports.errors import PortUnavailable, PortRateLimited
 from app.ports.http import HttpRequest, HttpResponse
 from app.ports.qbo.faults import raise_for_response
 from app.ports.qbo.mapper import credit_memo_payload, parse_document, refund_receipt_payload
 from app.retry import call_with_retries
 
-class QboAccounting(AccountingPort):
+
+class QboAccounting:
     """QuickBooks Online accounting adapter."""
 
     def __init__(
@@ -44,32 +45,21 @@ class QboAccounting(AccountingPort):
         request = HttpRequest(method=method, url=url, headers=headers, body=body)
         return self.send(request)
 
-    def create_credit_memo(self, req: CreditMemoRequest) -> "parse_document":
-        def _do_request() -> HttpResponse:
-            payload = credit_memo_payload(req)
-            resp = self._make_request("POST", "creditmemo", req.idempotency_key, payload)
+    def _create(
+        self, kind: Literal["credit_memo", "refund_receipt"], endpoint: str, key: str, payload: dict[str, Any]
+    ) -> AccountingDocument:
+        """POST one document; the status check is inside the retried call so 429 and 5xx are retried with the same requestid."""
+
+        def attempt() -> HttpResponse:
+            resp = self._make_request("POST", endpoint, key, payload)
             raise_for_response(resp)
             return resp
 
-        resp = call_with_retries(
-            _do_request,
-            attempts=self.attempts,
-            base_delay=self.base_delay,
-            retry_on=(PortUnavailable, PortRateLimited),
-        )
-        return parse_document("credit_memo", resp.json())
+        resp = call_with_retries(attempt, attempts=self.attempts, base_delay=self.base_delay, retry_on=(PortUnavailable, PortRateLimited))
+        return parse_document(kind, resp.json())
 
-    def create_refund_receipt(self, req: RefundReceiptRequest) -> "parse_document":
-        def _do_request() -> HttpResponse:
-            payload = refund_receipt_payload(req)
-            resp = self._make_request("POST", "refundreceipt", req.idempotency_key, payload)
-            raise_for_response(resp)
-            return resp
+    def create_credit_memo(self, req: CreditMemoRequest) -> AccountingDocument:
+        return self._create("credit_memo", "creditmemo", req.idempotency_key, credit_memo_payload(req))
 
-        resp = call_with_retries(
-            _do_request,
-            attempts=self.attempts,
-            base_delay=self.base_delay,
-            retry_on=(PortUnavailable, PortRateLimited),
-        )
-        return parse_document("refund_receipt", resp.json())
+    def create_refund_receipt(self, req: RefundReceiptRequest) -> AccountingDocument:
+        return self._create("refund_receipt", "refundreceipt", req.idempotency_key, refund_receipt_payload(req))
