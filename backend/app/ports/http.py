@@ -1,23 +1,26 @@
 import json
-import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Optional
 
 from .errors import PortUnavailable
+
 
 @dataclass(frozen=True)
 class HttpRequest:
     """HTTP request representation."""
+
     method: str
     url: str
     headers: dict[str, str]
     body: Optional[bytes] = None
 
+
 @dataclass(frozen=True)
 class HttpResponse:
     """HTTP response representation."""
+
     status: int
     headers: dict[str, str]
     body: bytes
@@ -26,7 +29,9 @@ class HttpResponse:
         """Parse response body as JSON."""
         return json.loads(self.body)
 
+
 HttpSend = Callable[[HttpRequest], HttpResponse]
+
 
 def urllib_send(req: HttpRequest, timeout: float = 30.0) -> HttpResponse:
     """Send HTTP request using urllib.request."""

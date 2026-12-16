@@ -1,2 +1,1 @@
 """HubSpot webhook integration ports."""
-

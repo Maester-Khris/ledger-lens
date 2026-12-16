@@ -1,5 +1,6 @@
 from typing import Optional
 
+
 class PortError(Exception):
     """Base exception for port-related errors."""
 
@@ -7,11 +8,13 @@ class PortError(Exception):
         super().__init__(message)
         self.retryable = retryable
 
+
 class PortAuthError(PortError):
     """Authentication error in a port operation."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=False)
+
 
 class PortValidationError(PortError):
     """Validation error in a port operation."""
@@ -19,17 +22,20 @@ class PortValidationError(PortError):
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=False)
 
+
 class PortConflictError(PortError):
     """Conflict error in a port operation."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=False)
 
+
 class PortUnavailable(PortError):
     """Port service is unavailable."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=True)
+
 
 class PortRateLimited(PortError):
     """Port service is rate limiting the request."""

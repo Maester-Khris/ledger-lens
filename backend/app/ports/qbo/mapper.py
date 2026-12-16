@@ -1,12 +1,12 @@
 """QBO mapper for request/response translation."""
+
 from datetime import date
 from decimal import Decimal
-from typing import Any, Mapping
-
-from typing_extensions import Literal
+from typing import Any, Literal, Mapping
 
 from app.ports.accounting import AccountingDocument, CreditLine, CreditMemoRequest, RefundReceiptRequest
 from app.ports.errors import PortValidationError
+
 
 def _line_to_qbo(line: CreditLine) -> dict[str, Any]:
     """Convert a CreditLine to a QBO line item."""
@@ -21,6 +21,7 @@ def _line_to_qbo(line: CreditLine) -> dict[str, Any]:
         },
     }
 
+
 def credit_memo_payload(req: CreditMemoRequest) -> dict[str, Any]:
     """Build a QBO CreditMemo payload from a CreditMemoRequest."""
     payload: dict[str, Any] = {
@@ -31,6 +32,7 @@ def credit_memo_payload(req: CreditMemoRequest) -> dict[str, Any]:
     if req.memo is not None:
         payload["PrivateNote"] = req.memo
     return payload
+
 
 def refund_receipt_payload(req: RefundReceiptRequest) -> dict[str, Any]:
     """Build a QBO RefundReceipt payload from a RefundReceiptRequest."""
@@ -43,6 +45,7 @@ def refund_receipt_payload(req: RefundReceiptRequest) -> dict[str, Any]:
     if req.memo is not None:
         payload["PrivateNote"] = req.memo
     return payload
+
 
 def parse_document(kind: Literal["credit_memo", "refund_receipt"], data: Mapping[str, Any]) -> AccountingDocument:
     """Parse a QBO response into an AccountingDocument."""

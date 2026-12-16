@@ -4,6 +4,7 @@ from typing import Literal, Mapping, Protocol, Sequence, runtime_checkable
 
 from .errors import PortValidationError
 
+
 @dataclass(frozen=True)
 class CrmTask:
     subject: str
@@ -17,6 +18,7 @@ class CrmTask:
         if self.due_at.tzinfo is None:
             raise PortValidationError("due_at must be an aware datetime")
 
+
 @dataclass(frozen=True)
 class CrmNote:
     body: str
@@ -29,10 +31,12 @@ class CrmNote:
         if self.occurred_at.tzinfo is None:
             raise PortValidationError("occurred_at must be an aware datetime")
 
+
 @dataclass(frozen=True)
 class CrmRecord:
     kind: Literal["task", "note"]
     external_id: str
+
 
 @dataclass(frozen=True)
 class CrmEvent:
@@ -41,6 +45,7 @@ class CrmEvent:
     effective_at: datetime
     source: str
     raw_hash: str
+
 
 @runtime_checkable
 class CrmPort(Protocol):

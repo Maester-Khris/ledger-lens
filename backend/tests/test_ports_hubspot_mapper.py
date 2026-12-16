@@ -44,3 +44,9 @@ def test_normalise_events() -> None:
 def test_normalise_events_rejects_malformed_payloads(body: bytes) -> None:
     with pytest.raises(PortValidationError):
         normalise_events(body)
+
+
+def test_timestamps_are_converted_to_utc() -> None:
+    from datetime import timedelta
+    due = datetime(2026, 12, 20, 10, 0, tzinfo=timezone(timedelta(hours=-5)))
+    assert task_payload(CrmTask(subject="Call", due_at=due))["properties"]["hs_timestamp"] == "2026-12-20T15:00:00.000Z"

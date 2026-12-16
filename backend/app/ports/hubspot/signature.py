@@ -7,6 +7,7 @@ from typing import Mapping
 
 from app.ports.errors import PortAuthError
 
+
 def _decode_uri_for_v3(uri: str) -> str:
     """Decode only the documented percent-encoded sequences, leaving others untouched."""
     replacements = {
@@ -27,6 +28,7 @@ def _decode_uri_for_v3(uri: str) -> str:
     for encoded, decoded in replacements.items():
         result = result.replace(encoded, decoded)
     return result
+
 
 def verify_v3(
     secret: str,
@@ -54,10 +56,12 @@ def verify_v3(
 
     return hmac.compare_digest(expected, signature)
 
+
 def verify_v1(secret: str, body: bytes, signature: str) -> bool:
     """Verify HubSpot webhook v1 signature."""
     expected = hashlib.sha256(secret.encode() + body).hexdigest()
     return hmac.compare_digest(expected, signature)
+
 
 def verify_webhook(
     secret: str,
@@ -88,4 +92,3 @@ def verify_webhook(
         return
 
     raise PortAuthError("Missing signature header")
-
