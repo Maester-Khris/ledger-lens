@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access.types import Principal
 from app.documents import dao as documents_dao
 from app.governance.dao import InvocationRecord, ModelConfig, record_invocation
 from app.retrieval.search import Evidence, search
@@ -33,6 +34,8 @@ class ToolContext:
     document_title: str | None = None  # the scoped document's title, named to the model in a scoped chat (spec T3)
     overlay_guest: uuid.UUID | None = None  # public demo: this guest's own decisions apply (spec P2+P9)
     question: str | None = None  # the guest's tokenised question for this turn; search scores passages against it too
+    principal: Principal | None = None  # Task 3 interim: the caller's principal for allowed-set resolution (default None = tenant-wide until Task 4)
+    selected_household_id: uuid.UUID | None = None  # Task 3 interim: the household the chat is scoped to
 
 
 @dataclass(frozen=True)
@@ -104,8 +107,17 @@ def _find_documents(ctx: ToolContext, args: BaseModel) -> ToolOutcome:
 
 def _search_contracts(ctx: ToolContext, args: BaseModel) -> ToolOutcome:
     assert isinstance(args, SearchArgs)
+    # Task 3 Step 5: fail-closed retrieval. The model's args.document_ids and ctx.document_id are
+    # intersected with the principal's allowed set; nothing escapes the caller's visibility.
+    allowed = documents_dao.allowed_document_ids(
+        ctx.session, ctx.tenant_id,
+        ctx.principal or Principal(kind='anonymous', tenant_id=ctx.tenant_id),
+        household_id=ctx.selected_household_id,
+    )
+    wanted = [ctx.document_id] if ctx.document_id is not None else args.document_ids
+    effective = allowed if wanted is None else [d for d in wanted if d in set(allowed)]
     hits = search(ctx.session, tenant_id=ctx.tenant_id, query=args.query, embeddings=ctx.embeddings,
-                  vector_index=ctx.vector_index, document_ids=[ctx.document_id] if ctx.document_id is not None else args.document_ids,
+                  vector_index=ctx.vector_index, document_ids=effective,
                   question=ctx.question, k=config.SEARCH_TOP_K)
     sections: dict[str, dict[str, str]] = {}
     sec_refs: dict[tuple[uuid.UUID, tuple[str, ...]], str] = {}

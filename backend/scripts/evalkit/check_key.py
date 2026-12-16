@@ -397,6 +397,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 query=tokenised,
                 embeddings=runtime.embeddings,
                 vector_index=runtime.vector_index,
+                document_ids=documents_dao.tenant_document_ids(session, DEMO_TENANT_ID),
             )[:8]
             ev_rows = retrieval_dao.evidence_rows(session, [eid for eid, _ in top_hits])
             lines = [

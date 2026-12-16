@@ -53,9 +53,11 @@ def indexed(db_session, tenant_id):
 
 
 def _element_id(db_session, tenant_id, indexed):
+    from app.documents import dao as documents_dao
     from app.retrieval.search import search
     embeddings, index = indexed
-    return str(search(db_session, tenant_id=tenant_id, query="annual rate", embeddings=embeddings, vector_index=index)[0].element_id)
+    return str(search(db_session, tenant_id=tenant_id, query="annual rate", embeddings=embeddings, vector_index=index,
+                      document_ids=documents_dao.tenant_document_ids(db_session, tenant_id))[0].element_id)
 
 
 def test_answer_with_verified_citation(db_session, tenant_id, indexed):

@@ -54,6 +54,8 @@ def main() -> None:
             if case.get("expect") != "answer":
                 continue
             doc_ids = [key_to_id[case["document_key"]]] if "document_key" in case else None
+            if doc_ids is None:
+                doc_ids = documents_dao.tenant_document_ids(session, DEMO_TENANT_ID)
             hits = search(
                 session,
                 tenant_id=DEMO_TENANT_ID,

@@ -1,3 +1,4 @@
+import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -8,11 +9,17 @@ from sqlalchemy.orm import Session
 from app.access import dao as access_dao
 from app.access.models import UserHousehold
 from app.access.types import Principal, Role
+from app import config
+from app.assistant.tools import SearchArgs
 from app.billing import dao as billing_dao
 from app.documents import dao as documents_dao
 from app.documents.models import Document
 from app.documents.types import DocumentScope, DocumentType
+from app.retrieval.index import index_version
+from app.retrieval.vector_index import InMemoryVectorIndex
+from tests.fakes import RecordingEmbeddings
 from tests.support import make_tenant, make_user
+from tests.test_retrieval_index import parsed_version
 
 
 @dataclass
@@ -472,3 +479,97 @@ def test_fingerprint_empty_and_singleton(db_session, tenant_id):
     assert documents_dao.allowed_document_set_fingerprint([one]) != \
         documents_dao.allowed_document_set_fingerprint([])
     assert len(documents_dao.allowed_document_set_fingerprint([one])) == 64
+
+
+# --- Task 3: fail-closed retrieval ---
+
+
+def test_full_text_hits_empty_list_is_fail_closed_not_tenant_wide(db_session, tenant_id):
+    from app.retrieval.dao import full_text_hits
+
+    version = parsed_version(db_session, tenant_id, texts=("quarterly results are in.",))
+    embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
+    index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
+
+    assert full_text_hits(db_session, tenant_id=tenant_id, query="quarterly", document_ids=[], limit=20) == []
+    # Positive control: the same query scoped to the document returns hits.
+    assert full_text_hits(db_session, tenant_id=tenant_id, query="quarterly",
+                          document_ids=[version.document_id], limit=20)
+
+
+def test_search_empty_allowed_list_returns_no_hits_and_never_queries_index(db_session, tenant_id):
+    from app.retrieval.search import search
+
+    version = parsed_version(db_session, tenant_id, texts=("quarterly results are in.",))
+    embeddings = RecordingEmbeddings()
+
+    class SpyIndex(InMemoryVectorIndex):
+        calls = 0
+
+        def query(self, *a, **kw):
+            self.calls += 1
+            return super().query(*a, **kw)
+
+    spy = SpyIndex()
+    index_version(db_session, version.id, embeddings=embeddings, vector_index=spy)
+
+    assert search(db_session, tenant_id=tenant_id, query="quarterly",
+                  embeddings=embeddings, vector_index=spy, document_ids=[]) == []
+    assert spy.calls == 0
+
+
+def test_search_out_of_scope_text_yields_zero_hits(db_session, tenant_id, monkeypatch):
+    from app.retrieval.search import search
+
+    version_a = parsed_version(db_session, tenant_id, key="out-scope-a", texts=("tremblayonly secret clause.",))
+    version_b = parsed_version(db_session, tenant_id, key="out-scope-b", texts=("ordinary clause here.",))
+    embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
+    index_version(db_session, version_a.id, embeddings=embeddings, vector_index=index)
+    index_version(db_session, version_b.id, embeddings=embeddings, vector_index=index)
+
+    # doc_a matches the term but is out of the allowed list; doc_b is in scope but its text doesn't contain "tremblayonly".
+    # With DeterministicFakeEmbedding dense scores can be false positives, so pin the floor low enough that every
+    # candidate passes the gate and only the document_ids filter decides.
+    monkeypatch.setattr(config, "MIN_DENSE_SIMILARITY", -1.0)
+    # doc_a matches the term but is out of the allowed list -> only doc_b's elements come back.
+    hits = search(db_session, tenant_id=tenant_id, query="tremblayonly",
+                  embeddings=embeddings, vector_index=index,
+                  document_ids=[version_b.document_id])
+    assert hits  # non-empty: the in-scope document still surfaces
+    assert all(str(h.document_id) == str(version_b.document_id) for h in hits)
+    # Control: scoping to the document that actually contains the term finds it.
+    hits_a = search(db_session, tenant_id=tenant_id, query="tremblayonly",
+                    embeddings=embeddings, vector_index=index,
+                    document_ids=[version_a.document_id])
+    assert hits_a
+    assert all(str(h.document_id) == str(version_a.document_id) for h in hits_a)
+
+
+def _ids_reaching_search(db_session, tenant_id, monkeypatch, w, *, ctx_document_id=None, args_document_ids=None):
+    """What _search_contracts hands to retrieval for advisor B (allowed: doc_b and firm, never doc_a)."""
+    from app.assistant import tools
+
+    seen: list[list[uuid.UUID]] = []
+    monkeypatch.setattr(tools, "search", lambda *a, **kw: seen.append(kw["document_ids"]) or [])
+    p = Principal(kind="user", tenant_id=tenant_id, user_id=w.advisor_b.id, role=Role.advisor)
+    ctx = tools.ToolContext(session=db_session, tenant_id=tenant_id, session_id="s", turn_id=uuid.uuid4(),
+                            embeddings=RecordingEmbeddings(), vector_index=InMemoryVectorIndex(),
+                            model=None, hmac_key="k", vault_key="k", document_id=ctx_document_id,
+                            principal=p, selected_household_id=w.hh_b)
+    tools._search_contracts(ctx, SearchArgs(document_ids=args_document_ids, query="tremblayonly"))
+    assert len(seen) == 1
+    return seen[0]
+
+
+def test_search_contracts_advisor_b_foreign_args_document_ids_gets_nothing(db_session, tenant_id, monkeypatch):
+    w = make_leak_world(db_session, tenant_id)
+    ids = lambda wanted: _ids_reaching_search(db_session, tenant_id, monkeypatch, w, args_document_ids=wanted)
+    assert ids([w.doc_a]) == []
+    assert ids([w.doc_a, w.doc_b]) == [w.doc_b]
+
+
+def test_search_contracts_advisor_b_foreign_ctx_document_id_gets_nothing(db_session, tenant_id, monkeypatch):
+    w = make_leak_world(db_session, tenant_id)
+    ids = lambda doc: _ids_reaching_search(db_session, tenant_id, monkeypatch, w, ctx_document_id=doc)
+    assert ids(w.doc_a) == []
+    assert ids(w.doc_b) == [w.doc_b]

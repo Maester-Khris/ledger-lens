@@ -32,7 +32,9 @@ def replace_search_rows(session: Session, *, tenant_id: uuid.UUID, document_id: 
     session.execute(_INSERT_CURRENT, params)
     return sorted(set(session.scalars(_DELETE_OLDER, params)))
 
-def full_text_hits(session: Session, *, tenant_id: uuid.UUID, query: str, document_ids: Sequence[uuid.UUID] | None, limit: int) -> list[uuid.UUID]:
+def full_text_hits(session: Session, *, tenant_id: uuid.UUID, query: str, document_ids: Sequence[uuid.UUID], limit: int) -> list[uuid.UUID]:
+    if not document_ids:
+        return []
     tsquery = func.websearch_to_tsquery("english", query)
     statement = (
         select(ElementSearch.element_id)
@@ -40,8 +42,7 @@ def full_text_hits(session: Session, *, tenant_id: uuid.UUID, query: str, docume
         .order_by(func.ts_rank_cd(ElementSearch.tsv, tsquery).desc(), ElementSearch.element_id)
         .limit(limit)
     )
-    if document_ids:
-        statement = statement.where(ElementSearch.document_id.in_(document_ids))
+    statement = statement.where(ElementSearch.document_id.in_(document_ids))
     return list(session.scalars(statement))
 
 

@@ -26,7 +26,8 @@ def best_dense_score(session, runtime, question: str) -> float | None:
     query = documents_dao.tokenize_known_values(session, DEMO_TENANT_ID, question, config.require("PII_HMAC_KEY"),
                                                 config.require("PII_VAULT_KEY"))
     scores = [score for _, score in dense_matches(session, tenant_id=DEMO_TENANT_ID, query=query,
-                                                  embeddings=runtime.embeddings, vector_index=runtime.vector_index)]
+                                                  embeddings=runtime.embeddings, vector_index=runtime.vector_index,
+                                                  document_ids=documents_dao.tenant_document_ids(session, DEMO_TENANT_ID))]
     return max(scores, default=None)
 
 

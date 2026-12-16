@@ -38,7 +38,8 @@ def test_stream_has_progress_then_one_verified_answer(client, session_factory, d
     embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
     version = parsed_version(db_session, tenant_id, texts=("Fees are billed quarterly in arrears.",))
     index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
-    element_id = str(search(db_session, tenant_id=tenant_id, query="quarterly", embeddings=embeddings, vector_index=index)[0].element_id)
+    element_id = str(search(db_session, tenant_id=tenant_id, query="quarterly", embeddings=embeddings, vector_index=index,
+                            document_ids=[version.document_id])[0].element_id)
     model = ScriptedChatModel(replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {"query": "quarterly"}, "id": "c1"}]),
         AIMessage(content="done"),
@@ -109,7 +110,8 @@ def test_tracing_disabled_handler_is_none(client, session_factory, db_session, t
     embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
     version = parsed_version(db_session, tenant_id, texts=("x",))
     index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
-    element_id = str(search(db_session, tenant_id=tenant_id, query="x", embeddings=embeddings, vector_index=index)[0].element_id)
+    element_id = str(search(db_session, tenant_id=tenant_id, query="x", embeddings=embeddings, vector_index=index,
+                            document_ids=[version.document_id])[0].element_id)
 
     model = ScriptedChatModel(replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {"query": "x"}, "id": "c1"}]),
@@ -144,7 +146,8 @@ def test_tracing_enabled_and_no_pii_leakage(client, session_factory, db_session,
     version = parsed_version(db_session, tenant_id, texts=("x",))
     index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
     
-    element_id = str(search(db_session, tenant_id=tenant_id, query="x", embeddings=embeddings, vector_index=index)[0].element_id)
+    element_id = str(search(db_session, tenant_id=tenant_id, query="x", embeddings=embeddings, vector_index=index,
+                            document_ids=[version.document_id])[0].element_id)
     
     model = ScriptedChatModel(replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {"query": "x"}, "id": "c1"}]),
@@ -279,7 +282,8 @@ def test_search_is_scored_against_the_guests_question_not_only_the_models_query(
     index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
     score = lambda q: index.query(str(tenant_id), embeddings.embed_query(q), 1, None)[0].score
     (low, terse), (high, full) = sorted((score(q), q) for q in ("fees", "What are the fees calculated on?"))
-    element_id = str(search(db_session, tenant_id=tenant_id, query=full, embeddings=embeddings, vector_index=index)[0].element_id)
+    element_id = str(search(db_session, tenant_id=tenant_id, query=full, embeddings=embeddings, vector_index=index,
+                            document_ids=[version.document_id])[0].element_id)
     monkeypatch.setattr(config, "MIN_DENSE_SIMILARITY", (low + high) / 2)
     model = ScriptedChatModel(replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {"query": terse}, "id": "c1"}]),

@@ -13,6 +13,7 @@ from typing import Any
 
 from app import config
 from app.assistant.runtime import get_runtime
+from app.documents import dao as documents_dao
 from app.documents.dao import tokenize_known_values
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
@@ -159,6 +160,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                     query=query,
                     embeddings=runtime.embeddings,
                     vector_index=runtime.vector_index,
+                    document_ids=documents_dao.tenant_document_ids(session, DEMO_TENANT_ID),
                 )
                 matches = [(str(eid), score) for eid, score in raw_matches]
                 checkpoint.append({"case_id": case.id, **score_case(matches, case)})

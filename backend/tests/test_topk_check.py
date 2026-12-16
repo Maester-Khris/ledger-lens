@@ -21,10 +21,13 @@ def test_rank_is_the_first_hit_on_the_expected_document_and_page():
 def test_the_search_tool_takes_its_hit_count_from_config(monkeypatch):
     from app import config
     from app.assistant import tools
+    from app.documents import dao as documents_dao
     seen = {}
     monkeypatch.setattr(config, "SEARCH_TOP_K", 5)
+    monkeypatch.setattr(documents_dao, "allowed_document_ids", lambda *a, **k: [DOC_A])
     monkeypatch.setattr(tools, "search", lambda *args, **kwargs: seen.update(kwargs) or [])
-    ctx = SimpleNamespace(session=None, tenant_id=DOC_A, embeddings=None, vector_index=None, document_id=None, question=None)
+    ctx = SimpleNamespace(session=None, tenant_id=DOC_A, embeddings=None, vector_index=None, document_id=None, question=None,
+                          principal=None, selected_household_id=None)
     tools._search_contracts(ctx, tools.SearchArgs(query="fees"))
     assert seen["k"] == 5
 
