@@ -52,6 +52,8 @@ class ToolOutcome:
     result_amount_minor: int | None = None
     result_currency: str | None = None
     proposed_entries: tuple[EntryInput, ...] | None = None  # present = critical: a human must approve (governance)
+    # Text the model sees beyond `sources`: not citable and not used to verify numbers, but its PII may be revealed.
+    visible: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -155,6 +157,7 @@ def _search_contracts(ctx: ToolContext, args: BaseModel) -> ToolOutcome:
         json.dumps(payload),
         sources={str(h.element_id): h.text for h in hits},
         citations={str(h.element_id): evidence_citation(h) for h in hits},
+        visible=tuple(section["text"] for section in sections.values()),
     )
 
 
@@ -227,7 +230,7 @@ def execute(spec: ToolSpec, ctx: ToolContext, args: dict) -> ToolOutcome:
         sources={(invocation_id if k == RESULT_KEY else k): v for k, v in outcome.sources.items()},
         citations={(invocation_id if k == RESULT_KEY else k): v | ({"invocation_id": invocation_id} if k == RESULT_KEY else {})
                    for k, v in outcome.citations.items()},
-        unvalidated_document_id=outcome.unvalidated_document_id,
+        unvalidated_document_id=outcome.unvalidated_document_id, visible=outcome.visible,
         system_notice=outcome.system_notice,
         result_amount_minor=outcome.result_amount_minor, result_currency=outcome.result_currency,
         proposed_entries=outcome.proposed_entries,

@@ -28,6 +28,7 @@ from app.assistant.tools import ToolContext, ToolSpec
 from app.contracts import dao as contracts_dao
 from app.documents import dao as documents_dao
 from app.documents.errors import DocumentNotFound
+from app.documents.redact import TOKEN_PATTERN
 from app.errors import ChatForbidden, SessionBindingMismatch
 from app.governance.dao import ModelConfig
 from app.retrieval.vector_index import VectorIndex
@@ -142,6 +143,7 @@ class TurnStart:
     fingerprint: str
     household_name: str | None  # as stored, for the client
     household_prompt_name: str | None  # with known PII tokenised, for the model
+    allowed_question_tokens: tuple[str, ...]
 
 
 def _open_turn(
@@ -157,6 +159,10 @@ def _open_turn(
     household_id: uuid.UUID | None,
 ) -> TurnStart:
     question = documents_dao.tokenize_known_values(session, tenant_id, message, hmac_key, vault_key)
+    pasted_tokens = {match.group(0) for match in TOKEN_PATTERN.finditer(message)}
+    allowed_question_tokens = tuple(dict.fromkeys(
+        match.group(0) for match in TOKEN_PATTERN.finditer(question) if match.group(0) not in pasted_tokens
+    ))
     allowed = documents_dao.allowed_document_ids(session, tenant_id, principal, household_id=household_id)
     fingerprint = documents_dao.allowed_document_set_fingerprint(allowed)
     history = []
@@ -172,7 +178,7 @@ def _open_turn(
     prompt_name = documents_dao.tokenize_known_values(session, tenant_id, name, hmac_key, vault_key) if name else None
     # New question tokens must be visible to reveal(), which runs in another session.
     session.commit()
-    return TurnStart(question, history, title, allowed, fingerprint, name, prompt_name)
+    return TurnStart(question, history, title, allowed, fingerprint, name, prompt_name, allowed_question_tokens)
 
 
 def _final(
@@ -209,6 +215,8 @@ def _close_turn(
     vault_key: str,
     allowed: list[uuid.UUID],
     scope: dict,
+    household_prompt_name: str | None = None,
+    allowed_question_tokens: tuple[str, ...] = (),
 ) -> TurnEnd:
     """Everything after the graph that reads the database, in one short session: notices, clarification, reveal."""
     answer = state["answer"]
@@ -262,7 +270,12 @@ def _close_turn(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
     )
-    [text, *quotes] = documents_dao.reveal(session, tenant_id, [answer.text, *(c.get("quote", "") for c in cited)], vault_key)
+    allowed_sources: list[str] = [*state.get("sources", {}).values(), *state.get("visible", []), *allowed_question_tokens]
+    if household_prompt_name is not None:
+        allowed_sources.append(household_prompt_name)
+    [text, *quotes] = documents_dao.reveal_in_scope(
+        session, tenant_id, [answer.text, *(c.get("quote", "") for c in cited)], vault_key, allowed_sources=allowed_sources,
+    )
     shown = [c | ({"quote": q} if "quote" in c else {}) for c, q in zip(cited, quotes)]
     return TurnEnd([*events, _final(turn_id, "answer", text, shown, scope, confidence)], ChatOutcome.answered, record)
 
@@ -326,7 +339,7 @@ async def run_turn(
                         yield TurnEvent("progress", {"step": PROGRESS.get(node, "thinking")})
         end = await asyncio.to_thread(
             _with_session, session_factory, _close_turn, tenant_id, state, turn_id, document_id, overlay_guest, vault_key,
-            start.allowed, scope,
+            start.allowed, scope, start.household_prompt_name, start.allowed_question_tokens,
         )
         record.update(end.record)
         outcome = end.outcome

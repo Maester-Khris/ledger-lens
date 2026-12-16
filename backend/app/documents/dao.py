@@ -257,9 +257,9 @@ def save_tokens(session: Session, tenant_id: uuid.UUID, tokens: Mapping[str, tup
     session.execute(insert(PiiToken).values(rows).on_conflict_do_nothing(index_elements=["tenant_id", "token"]))
 
 
-def reveal(session: Session, tenant_id: uuid.UUID, texts: Sequence[str], key: str) -> list[str]:
-    """Display only: swap tokens back to values. Unknown tokens stay as they are."""
-    wanted = {match.group(0) for text in texts for match in TOKEN_PATTERN.finditer(text)}
+def _reveal_tokens(
+    session: Session, tenant_id: uuid.UUID, texts: Sequence[str], key: str, wanted: set[str],
+) -> list[str]:
     if not wanted:
         return list(texts)
     values = {
@@ -267,6 +267,28 @@ def reveal(session: Session, tenant_id: uuid.UUID, texts: Sequence[str], key: st
         for row in session.scalars(select(PiiToken).where(PiiToken.tenant_id == tenant_id, PiiToken.token.in_(wanted)))
     }
     return [TOKEN_PATTERN.sub(lambda m: values.get(m.group(0), m.group(0)), text) for text in texts]
+
+
+def reveal(session: Session, tenant_id: uuid.UUID, texts: Sequence[str], key: str) -> list[str]:
+    """Display only: swap tokens back to values. Unknown tokens stay as they are."""
+    wanted = {match.group(0) for text in texts for match in TOKEN_PATTERN.finditer(text)}
+    return _reveal_tokens(session, tenant_id, texts, key, wanted)
+
+
+def reveal_in_scope(
+    session: Session,
+    tenant_id: uuid.UUID,
+    texts: Sequence[str],
+    key: str,
+    *,
+    allowed_sources: Sequence[str],
+) -> list[str]:
+    """Display only: swap tokens back when the token also appeared in an allowed source."""
+    allowed = {match.group(0) for source in allowed_sources for match in TOKEN_PATTERN.finditer(source)}
+    if not allowed:
+        return list(texts)
+    wanted = {match.group(0) for text in texts for match in TOKEN_PATTERN.finditer(text)} & allowed
+    return _reveal_tokens(session, tenant_id, texts, key, wanted)
 
 
 # ---------- Element queries ----------

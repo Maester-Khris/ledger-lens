@@ -61,6 +61,7 @@ def _merge(left: dict, right: dict) -> dict:
 class TurnState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
     sources: Annotated[dict[str, str], _merge]
+    visible: Annotated[list[str], operator.add]  # section text shown to the model around the hits; reveal-only
     citations: Annotated[dict[str, dict], _merge]
     retrieved: Annotated[list[dict], operator.add]
     forced_tools: list[str]
@@ -200,7 +201,7 @@ def build_graph(chat_model: BaseChatModel, tools: Sequence[ToolSpec]) -> Runnabl
         ctx, open_session = _turn_inputs(config)
         last = state["messages"][-1]
         messages, sources, citations, retrieved = [], {}, {}, []
-        unvalidated, notices = [], []
+        unvalidated, notices, visible = [], [], []
         for call in last.tool_calls:
             spec = by_name.get(call["name"])
             if spec is None:
@@ -210,11 +211,12 @@ def build_graph(chat_model: BaseChatModel, tools: Sequence[ToolSpec]) -> Runnabl
                 outcome = execute(spec, dataclasses.replace(ctx, session=session), call["args"])
             messages.append(ToolMessage(outcome.content, tool_call_id=call["id"]))
             sources |= outcome.sources
+            visible += outcome.visible
             citations |= outcome.citations
             retrieved += [{"tool": spec.name, "id": source_id} for source_id in outcome.sources]
             unvalidated += [str(outcome.unvalidated_document_id)] if outcome.unvalidated_document_id else []
             notices += [outcome.system_notice] if outcome.system_notice else []
-        return {"messages": messages, "sources": sources, "citations": citations, "retrieved": retrieved, "unvalidated": unvalidated, "system_notices": notices}
+        return {"messages": messages, "sources": sources, "visible": visible, "citations": citations, "retrieved": retrieved, "unvalidated": unvalidated, "system_notices": notices}
 
     async def answer(state: TurnState, config: RunnableConfig) -> dict:
         ctx, _ = _turn_inputs(config)
