@@ -175,7 +175,8 @@ def record_statements(session: Session, work: Callable[[], T]) -> tuple[T, list[
     seen: list[tuple[str, Any]] = []
 
     def record(conn, cursor, statement, parameters, context, executemany) -> None:
-        seen.append((statement, parameters))
+        if "set_config('app.role'" not in statement:  # the per-transaction row-level security context is not the work's
+            seen.append((statement, parameters))
 
     engine = session.get_bind()
     event.listen(engine, "before_cursor_execute", record)

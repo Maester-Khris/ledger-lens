@@ -19,6 +19,7 @@ from tests.support import make_tenant
 from tests.test_api_chat import _override, _runtime
 from tests.test_api_session import _make_signin_client
 from tests.test_household_scoping_leaks import _headers
+from tests.test_household_scoping_routes import _give_world_versions
 
 PDF = Path(__file__).parent / "fixtures" / "documents" / "client_agreement.pdf"
 
@@ -31,7 +32,9 @@ def _demo_off(monkeypatch):
 @pytest.fixture()
 def world(migrated_test_database):
     with firm_session() as session:
-        return make_world(session, make_tenant(session))
+        world = make_world(session, make_tenant(session))
+        _give_world_versions(session, world.k.w)
+        return world
 
 
 @pytest.fixture()

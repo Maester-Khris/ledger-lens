@@ -194,6 +194,13 @@ def test_the_placement_view_is_scoped(world):
         assert ids(session, "SELECT document_id FROM document_current_placement WHERE document_id = ANY(:i)", i=every) == set()
 
 
+def test_an_advisor_cannot_insert_a_placement_through_the_view(world):
+    """ledger_app holds INSERT on the view by default grant; the view is not updatable, and this keeps it that way."""
+    w = world.k.w
+    with _context(world, "advisor_a") as session, pytest.raises(DBAPIError):
+        session.execute(text( "INSERT INTO document_current_placement (document_id, scope, household_id) VALUES (:d, 'client', :h)"), {"d": w.doc_firm, "h": w.hh_a})
+
+
 @pytest.mark.parametrize("view", ["document_current_placement", "chat_usage_daily"])
 def test_views_run_with_the_callers_rights(owner_session, view):
     options = owner_session.scalar(text("SELECT reloptions FROM pg_class WHERE relname = :v AND relnamespace = 'public'::regnamespace"), {"v": view})
