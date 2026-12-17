@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Enum as SAEnum, Text, any_, bindparam, column, func, select, table
+from sqlalchemy import Select, Enum as SAEnum, Text, any_, bindparam, column, func, select, table
 from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -309,10 +309,17 @@ def list_elements(session: Session, version_id: uuid.UUID) -> list[DocumentEleme
     )
 
 
+def _document_for_version(version_id: uuid.UUID) -> Select:
+    return select(Document).join(DocumentVersion, DocumentVersion.document_id == Document.id).where(DocumentVersion.id == version_id)
+
+
 def get_document_for_version(session: Session, version_id: uuid.UUID) -> Document:
-    return session.scalars(
-        select(Document).join(DocumentVersion, DocumentVersion.document_id == Document.id).where(DocumentVersion.id == version_id)
-    ).one()
+    return session.scalars(_document_for_version(version_id)).one()
+
+
+def find_document_for_version(session: Session, version_id: uuid.UUID) -> Document | None:
+    """For request paths: row-level security hides another household's document, which must read as a missing one."""
+    return session.scalars(_document_for_version(version_id)).one_or_none()
 
 
 def parsed_detail(session: Session, version_id: uuid.UUID) -> dict:

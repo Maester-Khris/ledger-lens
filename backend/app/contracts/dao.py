@@ -335,7 +335,7 @@ def run_document_id(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
     run = session.get(ExtractionRun, run_id)
     if run is None:
         return None
-    doc = documents_dao.get_document_for_version(session, run.version_id)
+    doc = documents_dao.find_document_for_version(session, run.version_id)
     return doc.id if doc is not None else None
 
 
@@ -344,7 +344,7 @@ def run_tenant(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
     run = session.get(ExtractionRun, run_id)
     if run is None:
         return None
-    doc = documents_dao.get_document_for_version(session, run.version_id)
+    doc = documents_dao.find_document_for_version(session, run.version_id)
     return doc.tenant_id if doc is not None else None
 
 
@@ -360,7 +360,8 @@ def _record_fee_tiers_review(
     overlay_guest: uuid.UUID | None,
 ) -> Review:
     run = session.get(ExtractionRun, run_id)
-    if run is None or documents_dao.get_document_for_version(session, run.version_id).tenant_id != tenant_id:
+    doc = None if run is None else documents_dao.find_document_for_version(session, run.version_id)
+    if doc is None or doc.tenant_id != tenant_id:
         raise FieldNotFound(f"Field fee_tiers of extraction run {run_id} does not exist.")
 
     tier_fields = sorted(
@@ -476,7 +477,8 @@ def record_review(
 
     field = session.get(ExtractedField, (run_id, field_path))
     run = session.get(ExtractionRun, run_id) if field is not None else None
-    if run is None or documents_dao.get_document_for_version(session, run.version_id).tenant_id != tenant_id:
+    doc = None if run is None else documents_dao.find_document_for_version(session, run.version_id)
+    if doc is None or doc.tenant_id != tenant_id:
         raise FieldNotFound(f"Field {field_path} of extraction run {run_id} does not exist.")
     if overlay_guest is not None:
         return _record_guest_review(session, run_id=run_id, field_path=field_path, decision=decision,
