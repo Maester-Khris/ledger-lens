@@ -28,7 +28,7 @@ def test_turn_id_matches_the_invocations_turn_id(client, session_factory, db_ses
     assert invocation.input["turn_id"] == str(turn.id)
 
 
-def test_session_filter_returns_only_that_session(client, session_factory):
+def test_session_filter_returns_only_that_session(client, session_factory, as_billing_ops):
     _chat(client, session_factory, "a-2")
     _chat(client, session_factory, "a-3")
     rows = client.get("/tool-invocations", params={"session_id": "a-2"}).json()

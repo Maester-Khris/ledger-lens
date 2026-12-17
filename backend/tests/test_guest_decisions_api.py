@@ -80,7 +80,7 @@ def test_the_guests_timeline_shows_an_unrecorded_approval_and_no_posting(demo, c
     assert "posted" not in [i["kind"] for i in items]
 
 
-def test_outside_demo_mode_an_approval_is_recorded(client, db_session, tenant_id, accounts):
+def test_outside_demo_mode_an_approval_is_recorded(client, db_session, tenant_id, accounts, as_billing_ops):
     invocation = _propose(db_session, tenant_id, accounts, uuid.uuid4(), tool="manual_correction")
     body = client.post(f"/tool-invocations/{invocation.id}/decision", json={"decision": "approved"}).json()
     assert body["recorded"] is True and body["posting_id"] is not None

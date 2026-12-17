@@ -21,7 +21,7 @@ def test_build_timeline_sorts_and_keeps_kinds():
     assert [i.kind for i in build_timeline(items)] == ["ingested", "decided"]
 
 
-def test_document_timeline_from_ingestion_to_posting(client, db_session, tenant_id):
+def test_document_timeline_from_ingestion_to_posting(client, db_session, tenant_id, as_billing_ops):
     scenario = build_fee_scenario(db_session, tenant_id)
     document_id = _contract(db_session, tenant_id, scenario.household_id)
     other = _contract(db_session, tenant_id, None, key="timeline-other")
@@ -39,7 +39,7 @@ def test_document_timeline_from_ingestion_to_posting(client, db_session, tenant_
     assert all(i["detail"].get("document_id") in (None, str(document_id)) for i in items)
 
 
-def test_rejected_proposal_is_decided_without_a_posting(client, db_session, tenant_id):
+def test_rejected_proposal_is_decided_without_a_posting(client, db_session, tenant_id, as_billing_ops):
     # Review Focus 4
     scenario = build_fee_scenario(db_session, tenant_id)
     document_id = _contract(db_session, tenant_id, scenario.household_id, key="timeline-rejected")

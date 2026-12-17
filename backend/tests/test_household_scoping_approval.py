@@ -17,6 +17,8 @@ from tests.test_contracts_compare import _contract
 from tests.test_governance import MODEL
 from tests.test_guest_decisions_api import _compare_as, _guest
 
+pytestmark = pytest.mark.usefixtures("as_billing_ops")
+
 
 @pytest.fixture()
 def proposal(db_session, tenant_id):

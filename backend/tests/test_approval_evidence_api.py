@@ -38,7 +38,7 @@ def _record(db_session, tenant_id, tool, document_id, element_id, entries=None):
     ))
 
 
-def test_a_proposal_lists_its_contract_and_each_cited_clause_with_its_page(client, db_session, tenant_id, accounts):
+def test_a_proposal_lists_its_contract_and_each_cited_clause_with_its_page(client, db_session, tenant_id, accounts, as_billing_ops):
     receivable, income = accounts
     document_id, element_id = _cited_contract(db_session, tenant_id)
     _record(db_session, tenant_id, "compare_contract_to_billing", document_id, element_id,

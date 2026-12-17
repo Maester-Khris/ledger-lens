@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app import config
-from app.deps import decided_by, get_guest_id, get_overlay_guest, get_session, get_tenant_id, require_overlay_guest
+from app.access import guard
+from app.access.types import Operation, Principal
+from app.deps import decided_by, get_guest_id, get_overlay_guest, get_scoped_principal, get_session, get_tenant_id, require_overlay_guest
 from app.governance.dao import Decision, decide, list_invocations
 from app.governance.models import ToolInvocation
 from app.governance.types import ToolDecision
@@ -133,12 +135,22 @@ def list_tool_invocations(
     session: SessionDep,
     tenant_id: TenantDep,
     overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
     posting_id: uuid.UUID | None = None,
     pending: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     session_id: str | None = None,
 ) -> list[InvocationOut]:
-    rows = list_invocations(session, tenant_id=tenant_id, posting_id=posting_id, pending=pending, limit=limit, session_id=session_id, overlay_guest=overlay_guest)
+    level = guard.require(session, principal, Operation.chat_read_client_docs)
+    scope = guard.scope(session, principal, level)
+    scoped_to = None if scope.everything else (
+        documents_dao.client_document_ids_in_households(session, tenant_id, scope.household_ids),
+        assistant_dao.turn_ids_in_households(session, tenant_id, scope.household_ids),
+    )
+    rows = list_invocations(
+        session, tenant_id=tenant_id, posting_id=posting_id, pending=pending, limit=limit, session_id=session_id,
+        overlay_guest=overlay_guest, scoped_to=scoped_to,
+    )
     turn_ids = {uuid.UUID(i.input["turn_id"]) for i, _ in rows if i.input.get("turn_id")}
     traces = assistant_dao.trace_ids(session, tenant_id, turn_ids)
     evidence = _evidence(session, tenant_id, [invocation for invocation, _ in rows])
@@ -155,7 +167,9 @@ def list_tool_invocations(
 def decide_tool_invocation(
     invocation_id: uuid.UUID, body: DecisionIn, session: SessionDep, tenant_id: TenantDep, guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)],
     overlay_guest: Annotated[uuid.UUID | None, Depends(require_overlay_guest)],
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
 ) -> DecisionOut:
+    guard.require(session, principal, Operation.approve_fee)
     decision = decide(
         session, tenant_id=tenant_id, invocation_id=invocation_id,
         decision=body.decision, decided_by=decided_by(guest_id), reason=body.reason,

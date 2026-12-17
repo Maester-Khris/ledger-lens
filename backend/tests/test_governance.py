@@ -138,7 +138,7 @@ def test_list_filters_pending_and_by_posting(db_session, tenant_id, accounts):
 
 # --- API -------------------------------------------------------------------------------------
 
-def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts):
+def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts, as_billing_ops):
     invocation = _record(db_session, tenant_id, accounts)
     pending = client.get("/tool-invocations", params={"pending": "true"}).json()
     assert [row["id"] for row in pending] == [str(invocation.id)]
@@ -154,11 +154,11 @@ def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts):
     assert again.status_code == 409 and again.json()["type"] == "/problems/already-decided"
 
 
-def test_decision_endpoint_errors(client, db_session, tenant_id, accounts):
+def test_decision_endpoint_errors(client, db_session, tenant_id, accounts, as_billing_ops):
     lookup = _record(db_session, tenant_id, accounts, critical=False)
     assert client.post(f"/tool-invocations/{lookup.id}/decision", json={"decision": "approved"}).status_code == 422
     assert client.post(f"/tool-invocations/{uuid.uuid4()}/decision", json={"decision": "approved"}).status_code == 404
-def test_listing_labels_proposed_entries_with_account_names(client, db_session, tenant_id, accounts):
+def test_listing_labels_proposed_entries_with_account_names(client, db_session, tenant_id, accounts, as_billing_ops):
     _record(db_session, tenant_id, accounts)
     [row] = client.get("/tool-invocations", params={"pending": "true"}).json()
     assert [(e["account_name"], e["direction"]) for e in row["proposed_entries"]] == [

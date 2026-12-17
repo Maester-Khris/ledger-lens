@@ -68,7 +68,7 @@ def test_decided_by_uses_the_guest_prefix():
     assert decided_by(None) == DECIDED_BY
 
 
-def test_review_decision_records_the_guest(client, db_session, tenant_id):
+def test_review_decision_records_the_guest(client, db_session, tenant_id, as_billing_ops):
     document_id = _contract(db_session, tenant_id, None, tier_routing=FieldRouting.needs_review, key="guest-review")
     run_id = db_session.scalars(select(ExtractionRun.id).order_by(ExtractionRun.created_at.desc())).first()  # the run _contract just made
     guest_id = client.post("/guests").json()["id"]
