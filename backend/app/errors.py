@@ -99,3 +99,13 @@ class Unauthorized(DomainError):
     type_slug = "unauthorized"
     title = "Sign-in required or invalid"
     is_fault = False
+
+
+class OperationForbidden(DomainError):
+    """The caller's role has no access to this operation at all (the matrix says none). A record that merely sits outside
+    the caller's households is a 404 instead, so that existence does not leak."""
+
+    status = 403
+    type_slug = "operation-forbidden"
+    title = "Not permitted for your role"
+    is_fault = False

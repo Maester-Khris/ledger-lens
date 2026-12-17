@@ -108,3 +108,22 @@ def dense_floor_off(monkeypatch, request):
     if "eval" in request.keywords:
         return
     monkeypatch.setattr(config, "MIN_DENSE_SIMILARITY", -1.0)
+
+
+@pytest.fixture()
+def as_billing_ops(client, db_session, tenant_id):
+    """Sign `client` in as a billing_ops user for every request that sets no Authorization of its own.
+
+    The household-scoped routes answer 401 to an unauthenticated caller when DEMO_MODE is off, so route tests that are
+    about something other than scoping run as the widest role (all households, approves fees, reverses postings).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from app.access import dao as access_dao
+    from app.access.types import Role
+    from tests.support import make_user
+
+    user = make_user(db_session, tenant_id, Role.billing_ops, "default-billing-ops")
+    token = access_dao.issue_session(db_session, user.id, datetime.now(timezone.utc), timedelta(hours=1))
+    client.headers["Authorization"] = f"Bearer {token}"
+    return user
