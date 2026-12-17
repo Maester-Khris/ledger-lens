@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, func, select, update
+from sqlalchemy import Select, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -45,11 +45,10 @@ def session_binding(
 ) -> tuple[uuid.UUID | None, uuid.UUID | None, str, uuid.UUID | None] | None:
     """(user_id, guest_id, scope_mode, household_id) of the session's latest bound turn; None if it has none."""
     row = session.execute(
-        select(ChatTurn.user_id, ChatTurn.guest_id, ChatTurn.scope_mode, ChatTurn.household_id)
-        .where(ChatTurn.tenant_id == tenant_id, ChatTurn.session_id == session_id, ChatTurn.scope_mode.is_not(None))
-        .order_by(ChatTurn.created_at.desc()).limit(1)
+        text("SELECT user_id, guest_id, scope_mode, household_id FROM app_session_binding(:tenant_id, :session_id)"),
+        {"tenant_id": tenant_id, "session_id": session_id},
     ).one_or_none()
-    return None if row is None else tuple(row)
+    return None if row is None else (row.user_id, row.guest_id, row.scope_mode, row.household_id)
 
 
 @dataclass(frozen=True)

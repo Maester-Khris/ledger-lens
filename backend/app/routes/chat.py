@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.types import Receive, Scope, Send
 
 from app import config
+from app.access import rls
 from app.access.types import Principal
 from app.assistant.admission import Slot
 from app.assistant.feedback import MAX_COMMENT_LENGTH, FeedbackInput, record_feedback
@@ -61,6 +62,7 @@ class _TurnStream(StreamingResponse):
 async def chat(
     body: ChatIn,
     slot: Annotated[Slot, Depends(take_turn_slot)],
+    session: Annotated[Session, Depends(get_session)],
     tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
     guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)],
     overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
@@ -68,11 +70,13 @@ async def chat(
     session_factory: Annotated[sessionmaker, Depends(get_session_factory)],
     principal: Annotated[Principal, Depends(get_scoped_principal)],
 ) -> StreamingResponse:
-    with session_factory() as session:
-        authorize_turn(session, tenant_id, principal, guest_id, body.session_id, body.household_id, body.document_id)
+    ctx = rls.current_context(session)
+    turn_factory = rls.bound_factory(session_factory, ctx)
+    with turn_factory() as auth_session:
+        authorize_turn(auth_session, tenant_id, principal, guest_id, body.session_id, body.household_id, body.document_id)
 
     async def stream() -> AsyncIterator[str]:
-        async for event in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        async for event in run_turn(session_factory=turn_factory, runtime=runtime, tenant_id=tenant_id,
                                     session_id=body.session_id, message=body.message,
                                     hmac_key=config.require("PII_HMAC_KEY"), vault_key=config.require("PII_VAULT_KEY"),
                                     principal=principal, household_id=body.household_id,

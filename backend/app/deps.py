@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.access import dao as access_dao
+from app.access import rls
 from app.access.types import Principal
 from app.assistant import admission
 from app.assistant import dao as assistant_dao
@@ -71,12 +72,16 @@ def get_principal(
     """Resolve Authorization Bearer token, guest header, or anonymous fallback into a Principal."""
     if authorization is None:
         if guest_id is not None:
-            return Principal(kind="guest", tenant_id=tenant_id, guest_id=guest_id)
-        return Principal(kind="anonymous", tenant_id=tenant_id)
-    token = _bearer_token(authorization)
-    principal = access_dao.resolve_token(session, token, datetime.now(timezone.utc))
-    if principal is None or principal.tenant_id != tenant_id:
-        raise Unauthorized("Sign-in required or invalid.")
+            principal = Principal(kind="guest", tenant_id=tenant_id, guest_id=guest_id)
+        else:
+            principal = Principal(kind="anonymous", tenant_id=tenant_id)
+    else:
+        token = _bearer_token(authorization)
+        resolved = access_dao.resolve_token(session, token, datetime.now(timezone.utc))
+        if resolved is None or resolved.tenant_id != tenant_id:
+            raise Unauthorized("Sign-in required or invalid.")
+        principal = resolved
+    rls.bind(session, rls.context_for(session, principal))
     return principal
 
 
