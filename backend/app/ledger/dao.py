@@ -298,8 +298,12 @@ def list_postings(
     include_stress: bool,
     limit: int,
     before: tuple[datetime, uuid.UUID] | None,
+    account_ids: Iterable[uuid.UUID] | None = None,
 ) -> list[Posting]:
+    """`account_ids` (None = no filter) keeps only postings with at least one entry on one of those accounts."""
     query = select(Posting).options(selectinload(Posting.entries)).where(Posting.tenant_id == tenant_id)
+    if account_ids is not None:
+        query = query.where(Posting.id.in_(select(Entry.posting_id).where(Entry.account_id.in_(list(account_ids)))))
     if source is not None:
         query = query.where(Posting.source == source)
     elif not include_stress:
@@ -308,6 +312,13 @@ def list_postings(
         query = query.where(tuple_(Posting.created_at, Posting.id) < tuple_(before[0], before[1]))
     query = query.order_by(Posting.created_at.desc(), Posting.id.desc()).limit(limit)
     return list(session.scalars(query))
+
+
+def posting_touches_accounts(session: Session, posting_id: uuid.UUID, account_ids: Iterable[uuid.UUID]) -> bool:
+    """True when the posting has an entry on one of `account_ids`."""
+    return session.scalar(
+        select(func.count()).select_from(Entry).where(Entry.posting_id == posting_id, Entry.account_id.in_(list(account_ids)))
+    ) > 0
 
 
 def reversal_ids_for(session: Session, posting_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:

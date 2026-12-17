@@ -1,9 +1,9 @@
 import dataclasses
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Select, delete, func, select
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -108,7 +108,11 @@ def list_invocations(
     limit: int = 50,
     session_id: str | None = None,
     overlay_guest: uuid.UUID | None = None,
+    scoped_to: tuple[Collection[uuid.UUID], Collection[uuid.UUID]] | None = None,
 ) -> list[tuple[ToolInvocation, Decision | None]]:
+    """`scoped_to` = (document ids, chat turn ids) a narrow caller may see; None = no restriction (wide scope).
+    An invocation is in scope through its document when it names one, otherwise through its chat turn; with neither
+    it is firm-level and out of every narrow scope."""
     if posting_id is not None:
         overlay_guest = None  # the provenance of a real posting always reads the real decision
     decisions, joined = _decisions_join(overlay_guest)
@@ -117,6 +121,13 @@ def list_invocations(
         query = query.where(_of_guest(overlay_guest))
     if posting_id is not None:
         query = query.where(ToolInvocationDecision.posting_id == posting_id)
+    if scoped_to is not None:
+        documents, turns = (sorted(str(i) for i in ids) for ids in scoped_to)
+        document_id = ToolInvocation.input["document_id"].astext
+        query = query.where(or_(
+            document_id.in_(documents),
+            and_(document_id.is_(None), ToolInvocation.input["turn_id"].astext.in_(turns)),
+        ))
     if pending is True:
         query = query.where(ToolInvocation.approval_required.is_(True), decisions.invocation_id.is_(None))
     elif pending is False:

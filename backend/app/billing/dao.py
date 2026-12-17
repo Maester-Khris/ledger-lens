@@ -19,7 +19,7 @@ from app.ledger.dao import EntryInput, PostingRequest, create_posting, ledger_tr
 from app.ledger.errors import IdempotencyKeyReused
 from app.ledger.types import Direction, PostingSource
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from sqlalchemy.orm import Session
@@ -276,6 +276,17 @@ def household_linked_account_ids(session: Session, household_id: uuid.UUID) -> s
             select(ClientAccount.account_id)
             .join(Client, Client.id == ClientAccount.client_id)
             .where(Client.household_id == household_id)
+        )
+    )
+
+
+def households_account_ids(session: Session, household_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
+    """Ledger account ids linked to any client of any of `household_ids` (the visibility set of an advisor's book)."""
+    return set(
+        session.scalars(
+            select(ClientAccount.account_id)
+            .join(Client, Client.id == ClientAccount.client_id)
+            .where(Client.household_id.in_(list(household_ids)))
         )
     )
 

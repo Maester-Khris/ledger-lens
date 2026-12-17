@@ -1,7 +1,7 @@
 import hashlib
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -141,6 +141,16 @@ def allowed_document_ids(
             if household_id is None and level(principal.role, Operation.see_unassigned) is not Level.none:
                 ids.append(document_id)
     return sorted(ids, key=str)
+
+
+def client_document_ids_in_households(session: Session, tenant_id: uuid.UUID, household_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
+    """Documents whose current placement is client scope in one of `household_ids` (firm and unassigned documents are never in it)."""
+    return set(session.scalars(
+        select(_CURRENT_PLACEMENT.c.document_id)
+        .join(Document, Document.id == _CURRENT_PLACEMENT.c.document_id)
+        .where(Document.tenant_id == tenant_id, _CURRENT_PLACEMENT.c.scope == DocumentScope.client,
+               _CURRENT_PLACEMENT.c.household_id.in_(list(household_ids)))
+    ))
 
 
 def document_is_visible(

@@ -101,6 +101,13 @@ def find_turn(session: Session, tenant_id: uuid.UUID, turn_id: uuid.UUID) -> Cha
     return turn if turn is not None and turn.tenant_id == tenant_id else None
 
 
+def turn_ids_in_households(session: Session, tenant_id: uuid.UUID, household_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
+    """Chat turns that were bound to one of `household_ids` (wide-mode turns carry no household and are not in it)."""
+    return set(session.scalars(
+        select(ChatTurn.id).where(ChatTurn.tenant_id == tenant_id, ChatTurn.household_id.in_(list(household_ids)))
+    ))
+
+
 def count_feedback(session: Session, guest_id: uuid.UUID | None, turn_id: uuid.UUID, user_id: uuid.UUID | None = None) -> int:
     author = ChatFeedback.user_id == user_id if user_id is not None else ChatFeedback.guest_id == guest_id
     return session.scalar(select(func.count()).select_from(ChatFeedback).where(author, ChatFeedback.turn_id == turn_id))
