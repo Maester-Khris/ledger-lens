@@ -1,9 +1,17 @@
+from typing import Annotated
+import uuid
+
+from fastapi import Depends, Header
 from fastapi.testclient import TestClient
 
 import pytest
 from alembic import command
+from sqlalchemy.orm import Session, sessionmaker
 
 from app import config
+from app.access import rls
+from app.access.rls import FIRM_CONTEXT, bound_factory
+from app.access.types import Principal
 from app.ledger.db import make_session_factory
 from tests.support import alembic_config, make_tenant, reset_schema
 
@@ -17,8 +25,13 @@ def migrated_test_database() -> None:
 
 
 @pytest.fixture(scope="session")
-def session_factory(migrated_test_database):
+def raw_session_factory(migrated_test_database) -> sessionmaker:
     return make_session_factory(config.TEST_DATABASE_URL)
+
+
+@pytest.fixture(scope="session")
+def session_factory(raw_session_factory) -> sessionmaker:
+    return bound_factory(raw_session_factory, FIRM_CONTEXT)
 
 
 @pytest.fixture(scope="session")
@@ -52,12 +65,12 @@ def tenant_id(db_session):
     return make_tenant(db_session)
 
 @pytest.fixture()
-def client(session_factory, tenant_id):
+def client(raw_session_factory, tenant_id):
     from app.deps import get_session, get_tenant_id
     from app.main import app
 
     def test_session():
-        session = session_factory()
+        session = raw_session_factory()
         try:
             yield session
         finally:
@@ -76,7 +89,20 @@ def no_token_allowed(monkeypatch):
     tokenless caller as `get_principal` does. Nothing else changes (no demo mode, so uploads and rate limits are as usual)."""
     from app import deps
     from app.main import app
-    monkeypatch.setitem(app.dependency_overrides, deps.get_scoped_principal, deps.get_principal)
+
+    def _allow_no_token(
+        session: Annotated[Session, Depends(deps.get_session)],
+        tenant_id: Annotated[uuid.UUID, Depends(deps.get_tenant_id)],
+        authorization: Annotated[str | None, Header()] = None,
+        guest_id: Annotated[uuid.UUID | None, Depends(deps.get_guest_id)] = None,
+    ) -> Principal:
+        principal = deps.get_principal(session, tenant_id, authorization, guest_id)
+        if authorization is None:
+            rls.bind(session, rls.FIRM_CONTEXT)
+        return principal
+
+    monkeypatch.setitem(app.dependency_overrides, deps.get_principal, _allow_no_token)
+    monkeypatch.setitem(app.dependency_overrides, deps.get_scoped_principal, _allow_no_token)
 
 
 from cryptography.fernet import Fernet  # noqa: E402
