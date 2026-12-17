@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.access.models import User, UserHousehold  # noqa: E402
 from app.access.types import Role  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 from app.ledger.types import DEMO_TENANT_ID  # noqa: E402
 from scripts.seed_demo import ID as DEMO_ID  # noqa: E402
@@ -76,7 +77,7 @@ def seed_users(session: Session, tenant_id: uuid.UUID, books: Mapping[str, Seque
 
 
 def main() -> None:
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         seed_users(session, DEMO_TENANT_ID, BOOKS)
         print("Seeded demo users and advisor books.")
 

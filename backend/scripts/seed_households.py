@@ -19,6 +19,7 @@ from app.billing.models import Household  # noqa: E402
 from app.documents import dao as documents_dao  # noqa: E402
 from app.documents.models import Document, DocumentPlacement  # noqa: E402
 from app.documents.types import DocumentScope  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 from app.ledger.types import DEMO_TENANT_ID  # noqa: E402
 
@@ -140,7 +141,7 @@ def main() -> None:
     parser.add_argument("--apply", action="store_true", help="Write changes and seed users")
     args = parser.parse_args()
 
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         result = backfill(session, DEMO_TENANT_ID)
 
         if args.apply:

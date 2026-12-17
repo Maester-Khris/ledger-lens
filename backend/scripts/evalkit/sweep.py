@@ -15,6 +15,7 @@ from app import config
 from app.assistant.runtime import get_runtime
 from app.documents import dao as documents_dao
 from app.documents.dao import tokenize_known_values
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from app.retrieval.search import dense_matches
@@ -145,7 +146,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         runtime = get_runtime()
         hmac_key = config.require("PII_HMAC_KEY")
         vault_key = config.require("PII_VAULT_KEY")
-        with SessionLocal() as session:
+        with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
             for case in pending:
                 query = tokenize_known_values(
                     session,

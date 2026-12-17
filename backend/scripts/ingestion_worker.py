@@ -14,6 +14,7 @@ from app.documents.ingest import parse_and_redact  # noqa: E402
 from app.documents.parse import parse_pdf  # noqa: E402
 from app.documents.redact import PiiDetector  # noqa: E402
 from app.ingestion_pipeline import PIPELINE, StageRunner, run_pending  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 from langchain_openai import OpenAIEmbeddings  # noqa: E402
 from app.retrieval.index import index_version  # noqa: E402
@@ -63,7 +64,7 @@ def main() -> None:
     runners = build_runners()
     # ponytail: one worker, one stage at a time (RAM budget); the advisory lock makes more workers safe when needed
     while True:
-        ran = run_pending(SessionLocal, runners, PIPELINE)
+        ran = run_pending(bound_factory(SessionLocal, FIRM_CONTEXT), runners, PIPELINE)
         flush_tracing()
         if args.once:
             logging.info("ran %d stage(s)", ran)

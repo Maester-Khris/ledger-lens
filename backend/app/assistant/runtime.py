@@ -6,6 +6,7 @@ from app import config
 from app.assistant.service import AssistantRuntime
 from app.assistant.tools import default_tools
 from app.assistant.contract_tools import contract_tools
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.retrieval import dao as retrieval_dao
 from app.retrieval.vector_index import PineconeVectorIndex, StubVectorIndex, VectorIndex
@@ -13,7 +14,7 @@ from app.retrieval.vector_index import PineconeVectorIndex, StubVectorIndex, Vec
 
 def _vector_index() -> VectorIndex:
     if config.LOADTEST_STUB_VECTORS:  # load tests against the provider mock (OPENAI_BASE_URL), never the demo
-        with SessionLocal() as session:
+        with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
             return StubVectorIndex(retrieval_dao.current_vectors(session))
     return PineconeVectorIndex(config.require("PINECONE_API_KEY"), config.PINECONE_INDEX)
 

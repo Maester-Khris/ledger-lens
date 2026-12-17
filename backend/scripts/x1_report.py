@@ -31,6 +31,7 @@ from app.contracts.terms import SERVED_STATUSES, field_class, field_status, veri
 from app.contracts.types import FieldRouting, ReviewDecision
 from app.documents.models import VersionEvent
 from app.documents.types import VersionStage
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 
 TARGETS = {"A": 0.05, "B": 0.05, "C": 0.10}
@@ -677,7 +678,7 @@ def main() -> None:
         if since_dt.tzinfo is None:
             since_dt = since_dt.replace(tzinfo=timezone.utc)
 
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         report = build_report(session, label=args.label, since=since_dt, chat_usd_per_answer=chat_usd)
 
     reports_dir.mkdir(parents=True, exist_ok=True)

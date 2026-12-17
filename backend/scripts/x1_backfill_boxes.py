@@ -59,12 +59,13 @@ def backfill_boxes(session: Session, version_id: uuid.UUID, *, parser: Callable[
 
 def main() -> None:
     from app.documents.parse import parse_pdf
+    from app.access.rls import FIRM_CONTEXT, bound_factory
     from app.ledger.db import SessionLocal
 
     detector = PiiDetector()
     totals = {"versions": 0, "matched": 0, "skipped": 0, "seconds": 0.0}
     started = time.perf_counter()
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         for version_id in dao.all_version_ids(session):
             matched, skipped = backfill_boxes(session, version_id, parser=parse_pdf, detector=detector,
                                               store_root=config.DOCUMENT_STORE_DIR, hmac_key=config.require("PII_HMAC_KEY"))

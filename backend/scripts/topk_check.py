@@ -32,6 +32,7 @@ def main() -> None:
     from app import config
     from app.assistant.runtime import get_runtime
     from app.documents import dao as documents_dao
+    from app.access.rls import FIRM_CONTEXT, bound_factory
     from app.ledger.db import SessionLocal
     from app.ledger.types import DEMO_TENANT_ID
     from app.retrieval.search import search
@@ -44,7 +45,7 @@ def main() -> None:
         )
 
     runtime = get_runtime()
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         titles = documents_dao.document_titles(session, DEMO_TENANT_ID)
         id_to_key: dict[uuid.UUID, str] = {doc.id: doc.document_key for doc in titles}
         key_to_id: dict[str, uuid.UUID] = {doc.document_key: doc.id for doc in titles}

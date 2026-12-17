@@ -52,6 +52,7 @@ from app.contracts.models import ExtractionRun, FieldLabel  # noqa: E402
 from app.contracts.terms import field_class  # noqa: E402
 from app.documents import dao as documents_dao  # noqa: E402
 from app.documents.models import DocumentVersion  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 
 _INDEXED_TIER = re.compile(r"^fee_tiers\[(\d+)\]$")
@@ -326,7 +327,7 @@ def main() -> None:
         if not key:
             raise RuntimeError(f"API key environment variable {args.api_key_env} is not set")
 
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         version_ids = labelled_version_ids(session)
         if args.limit is not None and args.limit > 0:
             version_ids = version_ids[:args.limit]

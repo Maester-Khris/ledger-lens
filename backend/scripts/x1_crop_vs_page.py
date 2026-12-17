@@ -26,6 +26,7 @@ from app.contracts.verify import VisionRequest, VisionVerifier  # noqa: E402
 from app.documents import dao as documents_dao  # noqa: E402
 from app.documents import store  # noqa: E402
 from app.documents.redact import PiiDetector  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 
 
@@ -84,7 +85,7 @@ def main() -> None:
     vault_key = config.require("PII_VAULT_KEY")
 
     items: list[dict] = []
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         # Load labelled class A items (labeller adjudicated, else first human labeller)
         all_labels = session.scalars(select(FieldLabel).order_by(FieldLabel.created_at)).all()
         by_key: dict[tuple, list[FieldLabel]] = {}

@@ -24,6 +24,7 @@ from app.assistant.dao import find_turn
 from app.assistant.graph import eval_config_hash
 from app.assistant.runtime import get_runtime
 from app.assistant.service import run_turn
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from scripts.evalkit.cases import Case, read_cases
@@ -181,7 +182,7 @@ def make_ask(run_id: str = "run") -> Callable[[Case], Reply]:
             return [
                 event
                 async for event in run_turn(
-                    session_factory=SessionLocal,
+                    session_factory=bound_factory(SessionLocal, FIRM_CONTEXT),
                     runtime=runtime,
                     principal=Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                     session_id=f"evalfinal-{run_id}-{case.id}",
@@ -201,7 +202,7 @@ def make_ask(run_id: str = "run") -> Callable[[Case], Reply]:
         turn_id = final.data.get("turn_id")
         turn_dict: dict[str, Any] | None = None
         if turn_id:
-            with SessionLocal() as session:
+            with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
                 stored = find_turn(session, DEMO_TENANT_ID, uuid.UUID(str(turn_id)))
                 if stored is not None:
                     turn_dict = {

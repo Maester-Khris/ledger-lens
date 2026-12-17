@@ -15,6 +15,7 @@ from app import config
 from app.assistant.runtime import get_runtime
 from app.contracts import dao as contracts_dao
 from app.documents import dao as documents_dao
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from app.retrieval import dao as retrieval_dao
@@ -376,7 +377,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     runtime = get_runtime()
     texts: dict[str, str] = {}
     corpus_passages: dict[str, str] = {}
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         for row in documents_dao.list_documents(session, DEMO_TENANT_ID):
             vid = documents_dao.current_version_id(session, row.document.id)
             elements = documents_dao.list_elements(session, vid)
