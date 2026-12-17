@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -21,7 +22,7 @@ def _decide_everything(db_session, tenant_id, accounts, run, guest):
                                 decided_by="x", overlay_guest=guest)
     invocation = _propose(db_session, tenant_id, accounts, guest)
     decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.rejected,
-           decided_by="x", reason=None, overlay_guest=guest)
+           decided_by="x", approver=None, reason=None, overlay_guest=guest)
 
 
 def test_a_new_guest_purges_the_overlays_of_guests_idle_for_24_hours(client, db_session, tenant_id, accounts):

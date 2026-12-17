@@ -69,7 +69,7 @@ def test_positive_gap_is_proposed_for_approval_and_posts_once(db_session, tenant
     invocation = db_session.scalars(select(ToolInvocation).where(ToolInvocation.tenant_id == tenant_id)).one()
     assert invocation.approval_required is True
     decision = decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved,
-                      decided_by="test", reason="contract says 0.85%")
+                      decided_by="test", approver=uuid.uuid4(), reason="contract says 0.85%")
     assert decision.posting_id is not None
 
 

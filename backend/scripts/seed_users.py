@@ -21,6 +21,7 @@ USER_SPECS: tuple[tuple[str, str, Role], ...] = (
     ("advisor_b", "David Chen", Role.advisor),
     ("advisor_c", "Priya Nair", Role.advisor),
     ("billing", "Marc Bouchard", Role.billing_ops),
+    ("billing_2", "Sophie Gagnon", Role.billing_ops),  # the second approver for over-threshold proposals
     ("compliance", "Nadia Haddad", Role.compliance),
     ("admin", "Samir Patel", Role.admin),
 )

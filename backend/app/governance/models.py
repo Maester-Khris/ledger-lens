@@ -53,6 +53,19 @@ class ToolInvocationDecision(Base):
         return True
 
 
+class ToolFirstApproval(Base):
+    """The first of the two approvals an over-threshold proposal needs. Nothing is posted until the decision row."""
+
+    __tablename__ = "tool_invocation_first_approvals"
+    __mapper_args__ = {"eager_defaults": True}
+
+    invocation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    approved_by: Mapped[str] = mapped_column(Text, nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
+
+
 class GuestToolDecision(Base):
     """A demo guest's decision on a proposal (spec P2+P9): checked by the ledger, never posted, private to that guest."""
 

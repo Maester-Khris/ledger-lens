@@ -42,7 +42,7 @@ def _postings(db_session, tenant_id) -> int:
 
 def _decide(db_session, tenant_id, invocation, decision, guest):
     return decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=decision,
-                  decided_by="guest:x", reason=None, overlay_guest=guest)
+                  decided_by="guest:x", approver=None, reason=None, overlay_guest=guest)
 
 
 def test_check_posting_runs_the_ledger_validation_without_writing(db_session, tenant_id, accounts):

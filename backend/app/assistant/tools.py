@@ -219,6 +219,8 @@ def execute(spec: ToolSpec, ctx: ToolContext, args: dict) -> ToolOutcome:
             # public demo: whose chat produced this proposal (spec P2+P9); absent outside the demo
             **({"guest_id": str(ctx.overlay_guest)} if ctx.overlay_guest is not None else {}),
             **parsed.model_dump(mode="json"),
+            # the proposer, for maker-checker; last, so no tool argument can replace it
+            **({"user_id": str(fresh.user_id)} if fresh.kind == "user" else {}),
         },
         result_amount_minor=outcome.result_amount_minor, result_currency=outcome.result_currency,
         citation={"ids": sorted(k for k in outcome.citations if k != RESULT_KEY)} if outcome.citations else None,

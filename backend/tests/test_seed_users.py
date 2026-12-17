@@ -16,10 +16,10 @@ def test_seed_users_is_idempotent_and_books_are_disjoint(db_session, tenant_id):
     seed_users.seed_users(db_session, tenant_id, books)
 
     users = list(db_session.scalars(select(User).where(User.tenant_id == tenant_id)))
-    assert len(users) == 6
+    assert len(users) == 7
     by_handle = {u.handle: u for u in users}
     assert set(by_handle) == {
-        "advisor_a", "advisor_b", "advisor_c", "billing", "compliance", "admin",
+        "advisor_a", "advisor_b", "advisor_c", "billing", "billing_2", "compliance", "admin",
     }
     assert by_handle["advisor_a"].role == Role.advisor
     assert by_handle["advisor_b"].role == Role.advisor

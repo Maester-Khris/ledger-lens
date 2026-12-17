@@ -116,3 +116,8 @@ def allowed_households(session: Session, principal: Principal) -> list[uuid.UUID
     if principal.role == Role.admin:
         return []
     raise ValueError(f"Unsupported principal: kind={principal.kind!r}, role={principal.role!r}")
+
+
+def display_name(session: Session, user_id: uuid.UUID) -> str:
+    """The name recorded on a decision this user takes. The caller has already resolved the user."""
+    return session.execute(select(User.display_name).where(User.id == user_id)).scalar_one()

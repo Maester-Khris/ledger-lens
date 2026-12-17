@@ -7,12 +7,16 @@ from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.governance.errors import AlreadyDecided, InvocationNotFound, NotCritical
-from app.governance.models import GuestToolDecision, ToolInvocation, ToolInvocationDecision
+from app.governance.errors import AlreadyDecided, InvocationNotFound, MakerCheckerViolation, NotCritical
+from app.governance.models import GuestToolDecision, ToolFirstApproval, ToolInvocation, ToolInvocationDecision
 from app.governance.types import ToolDecision
 from app.ledger.dao import EntryInput, PostingRequest, check_posting, create_posting, ledger_transaction
 from app.ledger.fingerprint import canonical_json, sha256_hex
 from app.ledger.types import Direction, PostingSource
+
+
+# A proposal whose debits add up to more than this (minor units, any currency) needs two different approvers.
+SECOND_APPROVER_ABOVE_MINOR = 500_000
 
 
 @dataclasses.dataclass(frozen=True)
@@ -161,10 +165,13 @@ def decide(
     invocation_id: uuid.UUID,
     decision: ToolDecision,
     decided_by: str,
+    approver: uuid.UUID | None,
     reason: str | None,
     overlay_guest: uuid.UUID | None = None,
     before_approval: ApprovalCheck | None = None,
-) -> Decision:
+) -> Decision | ToolFirstApproval:
+    """`approver` is the signed-in user deciding, None for a demo guest. It has no default on purpose: a real approval
+    without one is refused. Returns a ToolFirstApproval, with nothing posted, when a second approver is still needed."""
     invocation = session.get(ToolInvocation, invocation_id)
     if invocation is None or invocation.tenant_id != tenant_id or (
         overlay_guest is not None and invocation.input.get("guest_id") != str(overlay_guest)
@@ -178,6 +185,16 @@ def decide(
         )
     if session.get(ToolInvocationDecision, invocation_id) is not None:
         raise AlreadyDecided(f"Tool invocation {invocation_id} has already been decided.")
+    if decision is ToolDecision.approved:
+        if approver is None:
+            raise MakerCheckerViolation("An approval needs a signed-in approver.")
+        if invocation.input.get("user_id") == str(approver):
+            raise MakerCheckerViolation("You proposed this posting, so someone else has to approve it.")
+        first = session.get(ToolFirstApproval, invocation_id)
+        if first is not None and first.user_id == approver:
+            raise MakerCheckerViolation("You gave the first approval, so someone else has to give the second.")
+        if first is None and _debit_total(invocation) > SECOND_APPROVER_ABOVE_MINOR:
+            return _approve_first(session, invocation, approver, decided_by, before_approval)
 
     with ledger_transaction(session):
         posting_id = None
@@ -196,6 +213,37 @@ def decide(
         except IntegrityError as exc:  # a concurrent decision won the primary key
             raise AlreadyDecided(f"Tool invocation {invocation_id} has already been decided.") from exc
     return record
+
+
+def _debit_total(invocation: ToolInvocation) -> int:
+    # From the entries that would be posted, never from result_amount_minor, which is only what the tool reported.
+    return sum(e.amount for e in _entries_from_json(invocation.proposed_entries) if e.direction is Direction.debit)
+
+
+def _approve_first(session: Session, invocation: ToolInvocation, approver: uuid.UUID, approved_by: str,
+                   before_approval: ApprovalCheck | None) -> ToolFirstApproval:
+    if before_approval is not None:
+        before_approval(session, invocation)
+    check_posting(session, _posting_request(invocation))
+    record = ToolFirstApproval(invocation_id=invocation.id, user_id=approver, approved_by=approved_by)
+    session.add(record)
+    try:
+        session.commit()
+    except IntegrityError as exc:  # a concurrent first approval won the primary key; this caller must look again
+        session.rollback()
+        raise AlreadyDecided(f"Tool invocation {invocation.id} was just approved by someone; reload it.") from exc
+    return record
+
+
+def first_approvers(session: Session, invocation_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Who gave the first approval, for those of `invocation_ids` that have one. The caller has already scoped the ids."""
+    if not invocation_ids:
+        return {}
+    rows = session.execute(
+        select(ToolFirstApproval.invocation_id, ToolFirstApproval.approved_by)
+        .where(ToolFirstApproval.invocation_id.in_(invocation_ids))
+    )
+    return {invocation_id: approved_by for invocation_id, approved_by in rows}
 
 
 def _decide_as_guest(

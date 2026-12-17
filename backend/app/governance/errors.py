@@ -23,3 +23,11 @@ class PlacementChanged(DomainError):
     status = 409
     type_slug = "placement-changed"
     title = "Document placement changed since proposal"
+
+class MakerCheckerViolation(DomainError):
+    """The approver proposed it, or already gave the first of its two approvals."""
+
+    status = 403
+    type_slug = "maker-checker"
+    title = "This proposal needs a different approver"
+    is_fault = False
