@@ -10,21 +10,28 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import guard
+from app.access.types import Level, Operation, Principal
 from app.contracts import dao as contracts_dao
 from app.contracts.errors import FieldNotFound
 from app.contracts.types import ReviewDecision
-from app.deps import decided_by, get_guest_id, get_overlay_guest, get_session, get_tenant_id, require_overlay_guest
+from app.deps import decided_by, get_guest_id, get_overlay_guest, get_scoped_principal, get_session, get_tenant_id, require_overlay_guest
 from app.documents import dao as documents_dao
 from app.documents import store
+from app.errors import OperationForbidden
 from app.reporting.dashboard import invalidate_dashboard_stats
 
 router = APIRouter(prefix="/reviews", tags=["contracts"])
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
 OverlayGuest = Annotated[uuid.UUID | None, Depends(get_overlay_guest)]
+PrincipalDep = Annotated[Principal, Depends(get_scoped_principal)]
 
 _CROP_FIELD_PATH_PATTERN = re.compile(r"^[a-z_]+(?:\[\d+\])?$")
 
+def _visible_documents(session: Session, tenant_id: uuid.UUID, principal: Principal) -> tuple[Level, set[uuid.UUID]]:
+    level = guard.require(session, principal, Operation.chat_read_client_docs)
+    return level, set(documents_dao.allowed_document_ids(session, tenant_id, principal))
 
 class VerificationOut(BaseModel):
     layer: str
@@ -33,7 +40,6 @@ class VerificationOut(BaseModel):
     outcome: str
     detail: str | None
     crop_url: str
-
 
 class ReviewItemOut(BaseModel):
     run_id: uuid.UUID
@@ -50,7 +56,6 @@ class ReviewItemOut(BaseModel):
     field_class: str
     verification: VerificationOut | None = None
 
-
 class ReviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run_id: uuid.UUID
@@ -58,7 +63,6 @@ class ReviewIn(BaseModel):
     decision: ReviewDecision
     corrected_value: Any = None
     reason: str | None = Field(default=None, max_length=1000)
-
 
 class ReviewOut(BaseModel):
     run_id: uuid.UUID
@@ -69,12 +73,13 @@ class ReviewOut(BaseModel):
     reason: str | None
     decided_at: datetime
 
-
 @router.get("", response_model=list[ReviewItemOut])
-def list_pending_reviews(session: SessionDep, tenant_id: TenantDep, overlay_guest: OverlayGuest) -> list[ReviewItemOut]:
+def list_pending_reviews(session: SessionDep, tenant_id: TenantDep, overlay_guest: OverlayGuest, principal: PrincipalDep) -> list[ReviewItemOut]:
+    _, allowed = _visible_documents(session, tenant_id, principal)
     items = contracts_dao.pending_reviews(session, tenant_id, overlay_guest)
     if not items:
         return []
+    items = [i for i in items if i.document_id in allowed]
     vault_key = config.require("PII_VAULT_KEY")
     quotes = documents_dao.reveal(session, tenant_id, [i.quote for i in items], vault_key)
 
@@ -107,9 +112,14 @@ def list_pending_reviews(session: SessionDep, tenant_id: TenantDep, overlay_gues
         results.append(ReviewItemOut(**data))
     return results
 
-
 @router.post("", status_code=201, response_model=ReviewOut)
-def submit_review(body: ReviewIn, session: SessionDep, tenant_id: TenantDep, guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)], overlay_guest: Annotated[uuid.UUID | None, Depends(require_overlay_guest)]) -> ReviewOut:
+def submit_review(body: ReviewIn, session: SessionDep, tenant_id: TenantDep, guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)], overlay_guest: Annotated[uuid.UUID | None, Depends(require_overlay_guest)], principal: PrincipalDep) -> ReviewOut:
+    level, allowed = _visible_documents(session, tenant_id, principal)
+    if level is Level.read_all:
+        raise OperationForbidden("Your role can read this queue but not decide in it.")
+    document_id = contracts_dao.run_document_id(session, body.run_id)
+    if document_id is None or document_id not in allowed:
+        raise FieldNotFound(f"Run {body.run_id} does not exist.")
     review = contracts_dao.record_review(
         session, tenant_id=tenant_id, run_id=body.run_id, field_path=body.field_path, decision=body.decision,
         corrected_value=body.corrected_value, reason=body.reason, decided_by=decided_by(guest_id), overlay_guest=overlay_guest,
@@ -121,17 +131,19 @@ def submit_review(body: ReviewIn, session: SessionDep, tenant_id: TenantDep, gue
                      corrected_value=corrected_value, decided_by=review.decided_by, reason=review.reason,
                      decided_at=review.decided_at)
 
-
 @router.get("/{run_id}/crops/{field_path:path}")
 def get_crop(
     run_id: uuid.UUID,
     field_path: str,
     session: SessionDep,
     tenant_id: TenantDep,
+    principal: PrincipalDep,
 ) -> FileResponse:
     if not _CROP_FIELD_PATH_PATTERN.match(field_path):
         raise FieldNotFound(f"Invalid crop field path: {field_path}")
-    if contracts_dao.run_tenant(session, run_id) != tenant_id:
+    _, allowed = _visible_documents(session, tenant_id, principal)
+    document_id = contracts_dao.run_document_id(session, run_id)
+    if document_id is None or document_id not in allowed:
         raise FieldNotFound(f"Crop for run {run_id} not found")
     path = store.crop_path(config.DOCUMENT_STORE_DIR, run_id, field_path)
     if not path.is_file():
