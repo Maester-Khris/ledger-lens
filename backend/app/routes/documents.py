@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.access import dao as access_dao
-from app.access.types import Principal
-from app.deps import DECIDED_BY, get_scoped_principal, get_session, get_tenant_id
+from app.access import guard
+from app.access.types import Operation, Principal
+from app.deps import DECIDED_BY, get_principal, get_scoped_principal, get_session, get_tenant_id
 from app.documents import dao, store
 from app.billing.errors import HouseholdNotFound
 from app.documents.errors import DocumentNotFound
+from app.errors import Unauthorized
 from app.documents.sniff import MAX_UPLOAD_BYTES, inspect_pdf
 from app.ingestion_pipeline import PIPELINE, version_status
 from app.reporting.dashboard import invalidate_dashboard_stats
@@ -94,12 +96,16 @@ def upload_document(
     response: Response,
     session: SessionDep,
     tenant_id: TenantDep,
+    principal: Annotated[Principal, Depends(get_principal)],
     file: Annotated[UploadFile, File()],
     document_key: Annotated[str, Form(pattern=DOCUMENT_KEY_PATTERN)],
     title: Annotated[str, Form(min_length=1, max_length=300)],
     source_url: Annotated[str | None, Form(max_length=2000)] = None,
     household_id: Annotated[uuid.UUID | None, Form()] = None,
 ) -> UploadOut:
+    if principal.kind != "user":  # guard.require lets demo guests through; an upload always needs a real user
+        raise Unauthorized("Sign-in required or invalid.")
+    guard.require(session, principal, Operation.assign_document)
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     result = dao.register_upload(
         session, tenant_id=tenant_id, document_key=document_key, title=title, source_url=source_url,
