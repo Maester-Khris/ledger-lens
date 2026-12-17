@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 import secrets
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.access.models import User, UserHousehold, UserSession
@@ -121,3 +121,16 @@ def allowed_households(session: Session, principal: Principal) -> list[uuid.UUID
 def display_name(session: Session, user_id: uuid.UUID) -> str:
     """The name recorded on a decision this user takes. The caller has already resolved the user."""
     return session.execute(select(User.display_name).where(User.id == user_id)).scalar_one()
+
+
+def advisor_household_ids(session: Session, user_id: uuid.UUID, tenant_id: uuid.UUID) -> tuple[uuid.UUID, ...]:
+    """Return an advisor's household IDs via the SECURITY DEFINER `app_user_household_ids` helper.
+
+    Used during RLS context resolution before any session settings are bound, when direct reads
+    of `households` would be hidden by row-level security.
+    """
+    rows = session.execute(
+        text("SELECT app_user_household_ids(:user_id, :tenant_id)"),
+        {"user_id": user_id, "tenant_id": tenant_id},
+    ).scalar_one()
+    return tuple(rows or ())
