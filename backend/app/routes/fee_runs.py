@@ -6,10 +6,13 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy.orm import Session
 
+from app.access import guard
+from app.access.types import Operation, Principal
 from app.billing.dao import get_fee_calculation, run_household_fee
+from app.billing.errors import FeeCalculationNotFound, HouseholdNotFound
 from app.billing.models import FeeCalculation
 from app.billing.types import FeeMethod
-from app.deps import get_session, get_tenant_id
+from app.deps import get_scoped_principal, get_session, get_tenant_id
 from app.ranges import range_end_inclusive
 from app.routes.postings import mark_replay
 
@@ -17,7 +20,6 @@ router = APIRouter(tags=["billing"])
 write_router = APIRouter(tags=["billing"])  # not mounted in the public demo (DEMO_MODE)
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
-
 
 class FeeRunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -30,7 +32,6 @@ class FeeRunIn(BaseModel):
         if self.period_end < self.period_start:
             raise ValueError("period_end must not be before period_start")
         return self
-
 
 class FeeCalculationOut(BaseModel):
     id: uuid.UUID
@@ -47,7 +48,6 @@ class FeeCalculationOut(BaseModel):
     posting_id: uuid.UUID
     inputs: dict
     created_at: datetime
-
 
 def _out(calculation: FeeCalculation) -> FeeCalculationOut:
     return FeeCalculationOut(
@@ -67,9 +67,18 @@ def _out(calculation: FeeCalculation) -> FeeCalculationOut:
         created_at=calculation.created_at,
     )
 
-
 @write_router.post("/fee-runs", status_code=201, response_model=FeeCalculationOut)
-def run_fee(body: FeeRunIn, response: Response, session: SessionDep, tenant_id: TenantDep) -> FeeCalculationOut:
+def run_fee(
+    body: FeeRunIn,
+    response: Response,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
+) -> FeeCalculationOut:
+    level = guard.require(session, principal, Operation.propose_fee)
+    scope = guard.scope(session, principal, level)
+    if not scope.allows(body.household_id):
+        raise HouseholdNotFound(f"Household {body.household_id} does not exist.")
     result = run_household_fee(
         session, tenant_id=tenant_id, household_id=body.household_id,
         period_start=body.period_start, period_end=body.period_end,
@@ -77,7 +86,16 @@ def run_fee(body: FeeRunIn, response: Response, session: SessionDep, tenant_id: 
     mark_replay(response, result.replayed)
     return _out(result.calculation)
 
-
 @router.get("/fee-calculations/{calculation_id}", response_model=FeeCalculationOut)
-def read_fee_calculation(calculation_id: uuid.UUID, session: SessionDep, tenant_id: TenantDep) -> FeeCalculationOut:
-    return _out(get_fee_calculation(session, tenant_id=tenant_id, calculation_id=calculation_id))
+def read_fee_calculation(
+    calculation_id: uuid.UUID,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
+) -> FeeCalculationOut:
+    level = guard.require(session, principal, Operation.propose_fee)
+    scope = guard.scope(session, principal, level)
+    calculation = get_fee_calculation(session, tenant_id=tenant_id, calculation_id=calculation_id)
+    if not scope.allows(calculation.household_id):
+        raise FeeCalculationNotFound(f"Fee calculation {calculation_id} does not exist.")
+    return _out(calculation)
