@@ -19,6 +19,7 @@ from app.assistant.graph import prompt_version, eval_config_hash
 from app.assistant.runtime import get_runtime
 from app.assistant.service import run_turn
 from app.documents import dao as documents_dao
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from app.tracing import flush_tracing
@@ -50,7 +51,7 @@ def expand(cases: list[dict]) -> list[dict]:
 
 
 def _document_ids() -> dict[str, uuid.UUID]:
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         return {row.document.document_key: row.document.id for row in documents_dao.list_documents(session, DEMO_TENANT_ID)}
 
 
@@ -114,7 +115,7 @@ def _run(case: dict, document_ids: dict[str, uuid.UUID]) -> dict:
     # with random per-run keys for hermetic unit tests. This eval decrypts real vault rows written
     # by a real ingestion run, so it needs the real keys from the environment, not the patched ones.
     async def go(question: str):
-        return [e async for e in run_turn(session_factory=SessionLocal, runtime=get_runtime(), principal=Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
+        return [e async for e in run_turn(session_factory=bound_factory(SessionLocal, FIRM_CONTEXT), runtime=get_runtime(), principal=Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                                           session_id=session_id(SESSION_RUN, case), message=question,
                                           hmac_key=os.environ["PII_HMAC_KEY"], vault_key=os.environ["PII_VAULT_KEY"],
                                           document_id=document_ids[case["document_key"]] if "document_key" in case else None)]

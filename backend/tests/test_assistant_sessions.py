@@ -13,6 +13,7 @@ from app.assistant.models import ChatOutcome
 from app.assistant.service import AssistantRuntime, run_turn
 from app.assistant.tools import NoArgs, ToolSpec, default_tools
 from app.documents import dao as documents_dao
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import make_session_factory
 from app.retrieval.vector_index import InMemoryVectorIndex
 from tests.fakes import RecordingEmbeddings, SlowScriptedChatModel
@@ -44,7 +45,7 @@ def _ask(factory, runtime, tenant_id, session_id, message="What is the fee?"):
 
 
 def test_a_turn_holds_no_connection_while_waiting_on_the_model(migrated_test_database, tenant_id):
-    factory = make_session_factory(config.TEST_DATABASE_URL)  # its own pool: nothing else checks out from it
+    factory = bound_factory(make_session_factory(config.TEST_DATABASE_URL), FIRM_CONTEXT)  # its own pool: nothing else checks out from it
     pool = factory.kw["bind"].pool
     model = ProbingChatModel(delay=0.4, probe=pool.checkedout, seen=[],
                              replies=[AIMessage(content="done"), Answer(text="", citations=[], refused=True)])
@@ -62,7 +63,7 @@ def test_question_tokens_are_committed_even_when_no_tool_runs(session_factory, t
 
 
 def test_a_failing_tool_returns_its_connection(migrated_test_database, tenant_id):
-    factory = make_session_factory(config.TEST_DATABASE_URL)
+    factory = bound_factory(make_session_factory(config.TEST_DATABASE_URL), FIRM_CONTEXT)
 
     def explode(ctx, args):
         raise RuntimeError("tool failed")
