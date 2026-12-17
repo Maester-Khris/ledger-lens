@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.access import dao as access_dao
+from app.access import rls
 from app.access.types import Principal
 from app.assistant import dao as assistant_dao
 from app.assistant.graph import eval_config_hash
@@ -114,9 +115,20 @@ def cached_dashboard_stats(
     hit = _cache.get(tenant_id)
     if hit is not None and clock() - hit[0] < ttl:
         return hit[1]
-    stats = dashboard_stats(session, tenant_id, now=datetime.now(timezone.utc))
+    stats = _firm_wide_stats(session, tenant_id)
     _cache[tenant_id] = (clock(), stats)
     return stats
+
+
+def _firm_wide_stats(session: Session, tenant_id: uuid.UUID) -> DashboardStats:
+    """The cache is shared by every caller of the tenant, so it is never filled through a session that row-level security
+    has narrowed to the caller's households. A session of its own, so the caller's context is left as it was."""
+    ctx = rls.current_context(session)
+    if ctx is not None and ctx.role == "firm":
+        return dashboard_stats(session, tenant_id, now=datetime.now(timezone.utc))
+    with Session(bind=session.get_bind()) as firm_session:
+        rls.bind(firm_session, rls.FIRM_CONTEXT)
+        return dashboard_stats(firm_session, tenant_id, now=datetime.now(timezone.utc))
 
 
 def invalidate_dashboard_stats(tenant_id: uuid.UUID) -> None:
