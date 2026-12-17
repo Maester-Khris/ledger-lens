@@ -159,8 +159,8 @@ def _run(client, headers, household_id):
 
 
 def test_fee_run_is_scoped_and_role_gated(client, db_session, k):
-    assert _run(client, _as(db_session, k.w.advisor_a), k.w.hh_b).status_code == 404      # not in the book
-    for denied in (k.w.compliance, k.w.admin):
+    # a fee run posts directly, so it takes approve_fee (L): an advisor is refused, their own household included
+    for denied in (k.w.advisor_a, k.w.compliance, k.w.admin):
         assert _run(client, _as(db_session, denied), k.w.hh_a).status_code == 403
     assert _run(client, {}, k.w.hh_a).status_code == 401
 

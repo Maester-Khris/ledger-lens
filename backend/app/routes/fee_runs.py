@@ -79,7 +79,8 @@ def run_fee(
     tenant_id: TenantDep,
     principal: Annotated[Principal, Depends(get_scoped_principal)],
 ) -> FeeCalculationOut:
-    level = guard.require(session, principal, Operation.propose_fee)
+    # A fee run posts to the ledger in the same request, so it takes the approver's role, not the proposer's.
+    level = guard.require(session, principal, Operation.approve_fee)
     scope = guard.scope(session, principal, level)
     if not scope.allows(body.household_id):
         raise HouseholdNotFound(f"Household {body.household_id} does not exist.")
