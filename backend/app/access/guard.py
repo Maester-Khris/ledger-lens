@@ -28,8 +28,8 @@ class Scope:
         return self.everything or (household_id is not None and household_id in self.household_ids)
 
 
-def require(session: Session, principal: Principal, operation: Operation) -> Level:
-    """Level of access `principal` has for `operation`; raises Unauthorized (not signed in) or OperationForbidden (role says none)."""
+def level_for(session: Session, principal: Principal, operation: Operation) -> Level:
+    """Level of access `principal` has for `operation` (Level.none for a role the matrix denies); raises Unauthorized when not signed in."""
     if principal.kind != "user":
         if not config.DEMO_MODE:
             raise Unauthorized("Sign-in required or invalid.")
@@ -37,7 +37,12 @@ def require(session: Session, principal: Principal, operation: Operation) -> Lev
     fresh = access_dao.fresh_principal(session, principal)
     if fresh is None or fresh.role is None:
         raise Unauthorized("Sign-in required or invalid.")
-    granted = level(fresh.role, operation)
+    return level(fresh.role, operation)
+
+
+def require(session: Session, principal: Principal, operation: Operation) -> Level:
+    """Like `level_for`, but raises OperationForbidden when the role has no access at all."""
+    granted = level_for(session, principal, operation)
     if granted is Level.none:
         raise OperationForbidden("Your role cannot do this.")
     return granted

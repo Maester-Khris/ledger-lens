@@ -99,6 +99,12 @@ def record_invocation(session: Session, record: InvocationRecord) -> ToolInvocat
     return invocation
 
 
+def _in_scope(scoped_to: tuple[Collection[uuid.UUID], Collection[uuid.UUID]]) -> ColumnElement[bool]:
+    documents, turns = (sorted(str(i) for i in ids) for ids in scoped_to)
+    document_id = ToolInvocation.input["document_id"].astext
+    return or_(document_id.in_(documents), and_(document_id.is_(None), ToolInvocation.input["turn_id"].astext.in_(turns)))
+
+
 def list_invocations(
     session: Session,
     *,
@@ -122,12 +128,7 @@ def list_invocations(
     if posting_id is not None:
         query = query.where(ToolInvocationDecision.posting_id == posting_id)
     if scoped_to is not None:
-        documents, turns = (sorted(str(i) for i in ids) for ids in scoped_to)
-        document_id = ToolInvocation.input["document_id"].astext
-        query = query.where(or_(
-            document_id.in_(documents),
-            and_(document_id.is_(None), ToolInvocation.input["turn_id"].astext.in_(turns)),
-        ))
+        query = query.where(_in_scope(scoped_to))
     if pending is True:
         query = query.where(ToolInvocation.approval_required.is_(True), decisions.invocation_id.is_(None))
     elif pending is False:
@@ -223,7 +224,8 @@ def _decide_as_guest(
     return record
 
 
-def count_pending(session: Session, tenant_id: uuid.UUID, overlay_guest: uuid.UUID | None = None) -> int:
+def count_pending(session: Session, tenant_id: uuid.UUID, overlay_guest: uuid.UUID | None = None,
+                  scoped_to: tuple[Collection[uuid.UUID], Collection[uuid.UUID]] | None = None) -> int:
     decisions, joined = _decisions_join(overlay_guest)
     query = (
         select(func.count())
@@ -237,6 +239,8 @@ def count_pending(session: Session, tenant_id: uuid.UUID, overlay_guest: uuid.UU
     )
     if overlay_guest is not None:
         query = query.where(_of_guest(overlay_guest))
+    if scoped_to is not None:
+        query = query.where(_in_scope(scoped_to))
     return session.scalar(query) or 0
 
 

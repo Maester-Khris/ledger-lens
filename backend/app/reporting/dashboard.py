@@ -12,6 +12,8 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import dao as access_dao
+from app.access.types import Principal
 from app.assistant import dao as assistant_dao
 from app.assistant.graph import eval_config_hash
 from app.contracts import dao as contracts_dao
@@ -119,6 +121,29 @@ def cached_dashboard_stats(
 
 def invalidate_dashboard_stats(tenant_id: uuid.UUID) -> None:
     _cache.pop(tenant_id, None)
+
+
+def scoped_dashboard_stats(stats: DashboardStats, session: Session, tenant_id: uuid.UUID, principal: Principal) -> DashboardStats:
+    """A caller whose role sees only part of the book (an advisor; the admin sees no client documents at all): the document
+    counts and the two work queues are theirs, uncached. Index size, last ingestion, chat volume and eval are firm-wide
+    health figures with no household in them and stay as cached."""
+    allowed = set(documents_dao.allowed_document_ids(session, tenant_id, principal))
+    rows = documents_dao.list_documents(session, tenant_id, list(allowed))
+    states = [version_status(PIPELINE, row.events).state for row in rows]
+    households = access_dao.allowed_households(session, principal)
+    scoped_to = (
+        documents_dao.client_document_ids_in_households(session, tenant_id, households),
+        assistant_dao.turn_ids_in_households(session, tenant_id, households),
+    )
+    return dataclasses.replace(
+        stats,
+        documents_total=len(rows),
+        documents_indexed=states.count("ready"),
+        documents_processing=states.count("processing"),
+        documents_failed=states.count("failed"),
+        reviews_pending=sum(1 for item in contracts_dao.pending_reviews(session, tenant_id) if item.document_id in allowed),
+        approvals_pending=governance_dao.count_pending(session, tenant_id, scoped_to=scoped_to),
+    )
 
 
 def with_guest_queues(stats: DashboardStats, session: Session, tenant_id: uuid.UUID,

@@ -220,3 +220,19 @@ def test_demo_caller_still_sees_everything(client, monkeypatch, k):
     assert _ids(client.get("/tool-invocations")) == {str(k.inv_a), str(k.inv_b), str(k.inv_firm)}
     assert client.get(f"/postings/{k.post_firm}").status_code == 200
     assert client.get(f"/fee-calculations/{k.calc_b}").status_code == 200
+
+
+# ---- chat feedback and timing belong to the turn's author (users, not only guests) ----------------------------------------
+
+def test_feedback_and_timing_refuse_another_users_turn(client, db_session, tenant_id, k):
+    from app.assistant.models import ChatOutcome, ChatTurn
+
+    turn = ChatTurn(tenant_id=tenant_id, session_id="s-own", question_redacted="q", answer_redacted="a", citations=[], retrieved=[],
+                    outcome=ChatOutcome.answered, model_id="m", prompt_version="p", graph_version="v2", user_id=k.w.advisor_a.id,
+                    input_tokens=0, output_tokens=0, latency_ms=1)
+    db_session.add(turn)
+    db_session.commit()
+    mine, theirs = _as(db_session, k.w.advisor_a), _as(db_session, k.w.advisor_b)
+    assert client.post(f"/chat/turns/{turn.id}/feedback", headers=theirs, json={"rating": "up"}).status_code == 404
+    assert client.post(f"/chat/turns/{turn.id}/timing", headers=theirs, json={"ttfb_ms": 10}).status_code == 404
+    assert client.post(f"/chat/turns/{turn.id}/feedback", headers=mine, json={"rating": "up"}).status_code == 201
