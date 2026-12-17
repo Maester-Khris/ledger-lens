@@ -330,6 +330,15 @@ def pending_reviews(session: Session, tenant_id: uuid.UUID, overlay_guest: uuid.
     return pending
 
 
+def run_document_id(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
+    """The document an extraction run belongs to (None if no such run)."""
+    run = session.get(ExtractionRun, run_id)
+    if run is None:
+        return None
+    doc = documents_dao.get_document_for_version(session, run.version_id)
+    return doc.id if doc is not None else None
+
+
 def run_tenant(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
     """The tenant owning the run's document (None if no such run)."""
     run = session.get(ExtractionRun, run_id)
