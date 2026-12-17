@@ -286,7 +286,15 @@ export interface ToolDecisionDto {
   recorded: boolean;
 }
 
+/** 202 from the decision route: the first of two approvals is recorded and nothing is posted yet. */
+export interface AwaitingSecondApprovalDto {
+  invocation_id: string;
+  awaiting_second_approval: true;
+  first_approved_by: string;
+}
+
 export interface ToolInvocationDto {
+  first_approved_by?: string | null;
   id: string;
   session_id: string;
   trace_id: string | null;
@@ -412,9 +420,9 @@ export function decideToolInvocation(
   invocationId: string,
   decision: 'approved' | 'rejected',
   reason?: string,
-): Promise<ToolDecisionDto> {
+): Promise<ToolDecisionDto | AwaitingSecondApprovalDto> {
   return postJson(`${API_BASE}/tool-invocations/${invocationId}/decision`, { decision, reason: reason ?? null }).then((r) =>
-    json<ToolDecisionDto>(r),
+    json<ToolDecisionDto | AwaitingSecondApprovalDto>(r),
   );
 }
 

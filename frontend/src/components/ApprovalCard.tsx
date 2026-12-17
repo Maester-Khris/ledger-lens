@@ -17,6 +17,7 @@ interface ApprovalCardProps {
 export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
   const demoMode = useDemoMode();
   const [decision, setDecision] = useState<ToolDecisionDto | null>(invocation.decision);
+  const [firstApprovedBy, setFirstApprovedBy] = useState<string | null>(invocation.first_approved_by ?? null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const entries = invocation.proposed_entries ?? [];
@@ -33,6 +34,10 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
     setError(null);
     try {
       const recorded = await decideToolInvocation(invocation.id, choice);
+      if ('awaiting_second_approval' in recorded) {
+        setFirstApprovedBy(recorded.first_approved_by);
+        return;
+      }
       setDecision(recorded);
       onDecided?.(recorded);
     } catch (e) {
@@ -57,7 +62,7 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
           <span className="badge badge--neutral approval-tool-badge">Governed · {invocation.tool_name}</span>
         </div>
         {decision === null ? (
-          <StatusPill variant="warning" dot>Awaiting sign-off</StatusPill>
+          <StatusPill variant="warning" dot>{firstApprovedBy ? 'Awaiting second approver' : 'Awaiting sign-off'}</StatusPill>
         ) : (
           <StatusPill variant={decision.decision === 'approved' ? 'success' : 'neutral'} dot>
             {decision.decision === 'approved' ? 'Approved' : 'Rejected'}
@@ -163,9 +168,11 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
               </button>
             </div>
             <span className="chat-proposal-note">
-              {demoMode
-                ? 'The ledger checks these entries; in this seeded demo nothing is written live.'
-                : 'The assistant only proposes. Signing off posts exactly these entries to the ledger once.'}
+              {firstApprovedBy
+                ? `First approval by ${firstApprovedBy}. This amount needs a second, different approver before it posts.`
+                : demoMode
+                  ? 'The ledger checks these entries; in this seeded demo nothing is written live.'
+                  : 'The assistant only proposes. Signing off posts exactly these entries to the ledger once.'}
             </span>
           </>
         ) : decision.posting_id ? (
