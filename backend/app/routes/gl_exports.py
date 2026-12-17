@@ -19,8 +19,10 @@ write_router = APIRouter(prefix="/gl-exports", tags=["reporting"])  # not mounte
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
 
+
 def get_settle_margin() -> timedelta:
     return SETTLE_MARGIN
+
 
 class GlExportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -33,6 +35,7 @@ class GlExportIn(BaseModel):
         if self.period_end < self.period_start:
             raise ValueError("period_end must not be before period_start")
         return self
+
 
 class GlExportOut(BaseModel):
     id: uuid.UUID
@@ -47,6 +50,7 @@ class GlExportOut(BaseModel):
     created_at: datetime
     csv_url: str
 
+
 def _out(export: GlExport) -> GlExportOut:
     return GlExportOut(
         id=export.id, period_start=export.period.lower, period_end=range_end_inclusive(export.period),
@@ -54,6 +58,7 @@ def _out(export: GlExport) -> GlExportOut:
         total_debits_minor=export.total_debits_minor, total_credits_minor=export.total_credits_minor,
         content_sha256=export.content_sha256, created_at=export.created_at, csv_url=f"/gl-exports/{export.id}.csv",
     )
+
 
 @write_router.post("", status_code=201, response_model=GlExportOut)
 def create_export(
@@ -69,6 +74,7 @@ def create_export(
         period_start=body.period_start, period_end=body.period_end, settle_margin=settle_margin,
     )
     return _out(export)
+
 
 @router.get("/{export_id}.csv", response_class=PlainTextResponse)
 def download_export(

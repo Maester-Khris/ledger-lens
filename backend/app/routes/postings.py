@@ -36,11 +36,13 @@ write_router = APIRouter(prefix="/postings", tags=["postings"])  # not mounted i
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
 
+
 class EntryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     account_id: uuid.UUID
     direction: Direction
     amount: StrictInt = Field(gt=0, description="Amount in minor currency units (cents).")
+
 
 class PostingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -49,9 +51,11 @@ class PostingIn(BaseModel):
     source: Literal["api", "stress_test"] = "api"
     entries: list[EntryIn]
 
+
 class ReversalIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: str | None = Field(default=None, max_length=500)
+
 
 class EntryOut(BaseModel):
     id: uuid.UUID
@@ -60,6 +64,7 @@ class EntryOut(BaseModel):
     currency: str
     direction: Direction
     amount: int
+
 
 class PostingOut(BaseModel):
     id: uuid.UUID
@@ -72,9 +77,11 @@ class PostingOut(BaseModel):
     reversed_by_posting_id: uuid.UUID | None
     entries: list[EntryOut]
 
+
 class PostingPage(BaseModel):
     items: list[PostingOut]
     next_cursor: str | None
+
 
 def posting_out(posting: Posting, reversed_by: uuid.UUID | None, labels: dict[uuid.UUID, AccountLabel]) -> PostingOut:
     return PostingOut(
@@ -93,13 +100,16 @@ def posting_out(posting: Posting, reversed_by: uuid.UUID | None, labels: dict[uu
         ],
     )
 
+
 def _labels_for(session: Session, postings: list[Posting]) -> dict[uuid.UUID, AccountLabel]:
     return account_labels(session, (e.account_id for p in postings for e in p.entries))
+
 
 def mark_replay(response: Response, replayed: bool) -> None:
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replayed"] = "true"
+
 
 def _require_idempotency_key(raw: str | None) -> str:
     key = (raw or "").strip()
@@ -109,9 +119,11 @@ def _require_idempotency_key(raw: str | None) -> str:
         raise IdempotencyKeyInvalid(f"Idempotency-Key must be at most {MAX_IDEMPOTENCY_KEY_LENGTH} characters.")
     return key
 
+
 def _encode_cursor(posting: Posting) -> str:
     raw = f"{posting.created_at.isoformat()}|{posting.id}"
     return base64.urlsafe_b64encode(raw.encode()).decode()
+
 
 def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     try:
@@ -120,10 +132,12 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     except ValueError as exc:  # also covers binascii.Error and UnicodeDecodeError
         raise CursorInvalid("The cursor is not a value previously returned by this API.") from exc
 
+
 def _respond(session: Session, response: Response, result: PostingResult) -> PostingOut:
     mark_replay(response, result.replayed)
     reversed_by = reversal_ids_for(session, [result.posting.id]).get(result.posting.id)
     return posting_out(result.posting, reversed_by, _labels_for(session, [result.posting]))
+
 
 @write_router.post("", status_code=201, response_model=PostingOut)
 def create_posting_endpoint(
@@ -149,6 +163,7 @@ def create_posting_endpoint(
         result = create_posting(session, request)
     return _respond(session, response, result)
 
+
 @write_router.post("/{posting_id}/reversal", status_code=201, response_model=PostingOut)
 def reverse_posting_endpoint(
     posting_id: uuid.UUID,
@@ -165,6 +180,7 @@ def reverse_posting_endpoint(
             session, tenant_id=tenant_id, posting_id=posting_id, description=body.description if body else None
         )
     return _respond(session, response, result)
+
 
 @router.get("", response_model=PostingPage)
 def list_postings_endpoint(
@@ -187,6 +203,7 @@ def list_postings_endpoint(
     next_cursor = _encode_cursor(postings[-1]) if len(postings) == limit else None
     labels = _labels_for(session, postings)
     return PostingPage(items=[posting_out(p, reversals.get(p.id), labels) for p in postings], next_cursor=next_cursor)
+
 
 @router.get("/{posting_id}", response_model=PostingOut)
 def get_posting_endpoint(

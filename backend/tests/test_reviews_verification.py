@@ -19,6 +19,8 @@ from tests.test_contracts_compare import TIERS, _contract
 from tests.test_contracts_dao import CONFIG
 from tests.test_retrieval_index import parsed_version
 
+pytestmark = pytest.mark.usefixtures("as_billing_ops")
+
 BANDS = [{"band_text": b, "rate_text": r, "up_to_minor": u, "rate_bps": bps} for b, r, u, bps in TIERS]
 READ = [{"band_text": b["band_text"], "rate_text": b["rate_text"]} for b in BANDS]
 READ[1] = {"band_text": "On the next $1,500,000", "rate_text": "0.80%"}

@@ -21,6 +21,7 @@ write_router = APIRouter(tags=["billing"])  # not mounted in the public demo (DE
 SessionDep = Annotated[Session, Depends(get_session)]
 TenantDep = Annotated[uuid.UUID, Depends(get_tenant_id)]
 
+
 class FeeRunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     household_id: uuid.UUID
@@ -32,6 +33,7 @@ class FeeRunIn(BaseModel):
         if self.period_end < self.period_start:
             raise ValueError("period_end must not be before period_start")
         return self
+
 
 class FeeCalculationOut(BaseModel):
     id: uuid.UUID
@@ -48,6 +50,7 @@ class FeeCalculationOut(BaseModel):
     posting_id: uuid.UUID
     inputs: dict
     created_at: datetime
+
 
 def _out(calculation: FeeCalculation) -> FeeCalculationOut:
     return FeeCalculationOut(
@@ -67,6 +70,7 @@ def _out(calculation: FeeCalculation) -> FeeCalculationOut:
         created_at=calculation.created_at,
     )
 
+
 @write_router.post("/fee-runs", status_code=201, response_model=FeeCalculationOut)
 def run_fee(
     body: FeeRunIn,
@@ -85,6 +89,7 @@ def run_fee(
     )
     mark_replay(response, result.replayed)
     return _out(result.calculation)
+
 
 @router.get("/fee-calculations/{calculation_id}", response_model=FeeCalculationOut)
 def read_fee_calculation(

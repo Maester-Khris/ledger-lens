@@ -29,9 +29,11 @@ PrincipalDep = Annotated[Principal, Depends(get_scoped_principal)]
 
 _CROP_FIELD_PATH_PATTERN = re.compile(r"^[a-z_]+(?:\[\d+\])?$")
 
+
 def _visible_documents(session: Session, tenant_id: uuid.UUID, principal: Principal) -> tuple[Level, set[uuid.UUID]]:
     level = guard.require(session, principal, Operation.chat_read_client_docs)
     return level, set(documents_dao.allowed_document_ids(session, tenant_id, principal))
+
 
 class VerificationOut(BaseModel):
     layer: str
@@ -40,6 +42,7 @@ class VerificationOut(BaseModel):
     outcome: str
     detail: str | None
     crop_url: str
+
 
 class ReviewItemOut(BaseModel):
     run_id: uuid.UUID
@@ -56,6 +59,7 @@ class ReviewItemOut(BaseModel):
     field_class: str
     verification: VerificationOut | None = None
 
+
 class ReviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run_id: uuid.UUID
@@ -63,6 +67,7 @@ class ReviewIn(BaseModel):
     decision: ReviewDecision
     corrected_value: Any = None
     reason: str | None = Field(default=None, max_length=1000)
+
 
 class ReviewOut(BaseModel):
     run_id: uuid.UUID
@@ -73,13 +78,13 @@ class ReviewOut(BaseModel):
     reason: str | None
     decided_at: datetime
 
+
 @router.get("", response_model=list[ReviewItemOut])
 def list_pending_reviews(session: SessionDep, tenant_id: TenantDep, overlay_guest: OverlayGuest, principal: PrincipalDep) -> list[ReviewItemOut]:
     _, allowed = _visible_documents(session, tenant_id, principal)
-    items = contracts_dao.pending_reviews(session, tenant_id, overlay_guest)
+    items = [i for i in contracts_dao.pending_reviews(session, tenant_id, overlay_guest) if i.document_id in allowed]
     if not items:
         return []
-    items = [i for i in items if i.document_id in allowed]
     vault_key = config.require("PII_VAULT_KEY")
     quotes = documents_dao.reveal(session, tenant_id, [i.quote for i in items], vault_key)
 
@@ -112,6 +117,7 @@ def list_pending_reviews(session: SessionDep, tenant_id: TenantDep, overlay_gues
         results.append(ReviewItemOut(**data))
     return results
 
+
 @router.post("", status_code=201, response_model=ReviewOut)
 def submit_review(body: ReviewIn, session: SessionDep, tenant_id: TenantDep, guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)], overlay_guest: Annotated[uuid.UUID | None, Depends(require_overlay_guest)], principal: PrincipalDep) -> ReviewOut:
     level, allowed = _visible_documents(session, tenant_id, principal)
@@ -130,6 +136,7 @@ def submit_review(body: ReviewIn, session: SessionDep, tenant_id: TenantDep, gue
     return ReviewOut(run_id=review.run_id, field_path=field_path, decision=review.decision,
                      corrected_value=corrected_value, decided_by=review.decided_by, reason=review.reason,
                      decided_at=review.decided_at)
+
 
 @router.get("/{run_id}/crops/{field_path:path}")
 def get_crop(
