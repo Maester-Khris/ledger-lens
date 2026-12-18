@@ -85,13 +85,15 @@ function ReverseAction({ posting, onReversed }: ReverseActionProps) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState(false);
 
   const reverse = async () => {
     setSubmitting(true);
     setError(null);
     try {
       const reversal = await reversePosting(posting.id);
-      onReversed(reversal.id);
+      if ('proposal_id' in reversal) setHeld(true);
+      else onReversed(reversal.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The reversal was not posted');
     } finally {
@@ -99,6 +101,9 @@ function ReverseAction({ posting, onReversed }: ReverseActionProps) {
     }
   };
 
+  if (held) {
+    return <p className="inspector-muted-note ledger-actions-note" role="status">Waiting for a second billing user to approve this reversal.</p>;
+  }
   if (!confirming) {
     return (
       <>

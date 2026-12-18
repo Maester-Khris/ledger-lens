@@ -103,3 +103,9 @@ it('sends the bearer on the postings list and on document upload when signed in 
   expect(headersOf(calls, '/documents').get('Authorization')).toBe('Bearer t0k');
   expect(headersOf(calls, '/documents').has('Content-Type')).toBe(false); // the browser sets the multipart boundary
 });
+it('reads a 202 from the reversal route as a held proposal (N29)', async () => {
+  saveSession(session);
+  respondWith({ proposal_id: 'p1', proposed_by: 'Claire' }, 202);
+  const { reversePosting } = await import('./api');
+  expect(await reversePosting('x1')).toEqual({ proposal_id: 'p1', proposed_by: 'Claire' });
+});

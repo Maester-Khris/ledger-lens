@@ -400,9 +400,28 @@ export function listPostings(options: ListPostingsOptions = {}): Promise<Posting
 }
 
 // The key is derived from the posting, so a double click or a retry replays the same reversal.
-export function reversePosting(postingId: string): Promise<PostingDto> {
+// Over the maker-checker threshold the API answers 202 and holds the reversal for a second billing_ops user (N29).
+export interface PostingHeldDto { proposal_id: string; proposed_by: string }
+
+export function reversePosting(postingId: string): Promise<PostingDto | PostingHeldDto> {
   return postJson(`${API_BASE}/postings/${postingId}/reversal`, {}, { 'Idempotency-Key': `reverse:${postingId}` }).then((r) =>
-    json<PostingDto>(r),
+    json<PostingHeldDto | PostingDto>(r), // 202 carries a PostingHeldDto
+  );
+}
+
+export interface PostingProposalDto {
+  id: string; kind: 'posting' | 'reversal'; amount_minor: number; proposed_by: string; created_at: string;
+  status: 'pending' | 'approved' | 'rejected'; decided_by: string | null; decided_at: string | null;
+  reason: string | null; posting_id: string | null;
+}
+
+export function listPostingProposals(): Promise<PostingProposalDto[]> {
+  return fetch(`${API_BASE}/posting-proposals`, { headers: authHeaders() }).then((r) => json<PostingProposalDto[]>(r));
+}
+
+export function decidePostingProposal(proposalId: string, decision: 'approved' | 'rejected', reason?: string): Promise<{ proposal_id: string; decision: string; decided_by: string; posting_id: string | null }> {
+  return postJson(`${API_BASE}/posting-proposals/${proposalId}/decision`, { decision, reason: reason ?? null }).then((r) =>
+    json<{ proposal_id: string; decision: string; decided_by: string; posting_id: string | null }>(r),
   );
 }
 
