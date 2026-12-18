@@ -1,123 +1,65 @@
 import { useEffect, useState } from 'react';
-import { listPostingProposals, decidePostingProposal } from '../../api';
+import { type PostingProposalDto, decidePostingProposal, listPostingProposals } from '../../api';
 
 interface HeldPostingsProps {
   refreshKey: number;
   onDecided: (approved: boolean) => void;
 }
 
-export function HeldPostings({ refreshKey, onDecided }: HeldPostingsProps) {
-  const [proposals, setProposals] = useState<readonly import('../../api').PostingProposalDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingDecisions, setPendingDecisions] = useState<Set<string>>(new Set());
+const amount = (minor: number) => (minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
 
+export function HeldPostings({ refreshKey, onDecided }: HeldPostingsProps) {
+  const [proposals, setProposals] = useState<PostingProposalDto[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // A failed load (403 for anyone but billing_ops, or any other error) leaves the list empty, so the panel renders nothing.
   useEffect(() => {
-    setLoading(true);
-    setError(null);
     listPostingProposals()
-      .then((data) => {
-        const pending = data.filter((p) => p.status === 'pending');
-        setProposals(pending);
-        setLoading(false);
-      })
-      .catch((e) => {
-        setError(e.message);
-        setLoading(false);
-      });
+      .then((all) => setProposals(all.filter((p) => p.status === 'pending')))
+      .catch(() => setProposals([]));
   }, [refreshKey]);
 
-  if (loading || error || proposals.length === 0) {
-    return null;
-  }
-
-  const handleApprove = async (id: string) => {
-    setPendingDecisions((prev) => new Set(prev).add(id));
+  const decide = async (id: string, decision: 'approved' | 'rejected') => {
+    setBusyId(id);
+    setErrors((current) => ({ ...current, [id]: '' }));
     try {
-      await decidePostingProposal(id, 'approved');
-      onDecided(true);
-    } catch (e: any) {
-      setError(e.message);
+      await decidePostingProposal(id, decision);
+      onDecided(decision === 'approved');
+    } catch (e) {
+      setErrors((current) => ({ ...current, [id]: e instanceof Error ? e.message : 'The decision was not recorded' }));
     } finally {
-      setPendingDecisions((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
+      setBusyId(null);
     }
   };
 
-  const handleReject = async (id: string) => {
-    setPendingDecisions((prev) => new Set(prev).add(id));
-    try {
-      await decidePostingProposal(id, 'rejected');
-      onDecided(false);
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setPendingDecisions((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
-  };
-
-  const formatAmount = (amountMinor: number) => {
-    return (amountMinor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
-  };
-
+  if (proposals.length === 0) return null;
   return (
     <section className="card card--elevated" aria-label="Held for approval">
-      <h2 className="card__heading">Held for a second approver</h2>
-      <div className="data-table__wrapper">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>KIND</th>
-              <th>AMOUNT</th>
-              <th>PROPOSED BY</th>
-              <th>ACTION</th>
+      <h2>Held for a second approver</h2>
+      <table className="data-table">
+        <thead>
+          <tr><th>KIND</th><th>AMOUNT</th><th>PROPOSED BY</th><th>ACTION</th></tr>
+        </thead>
+        <tbody>
+          {proposals.map((p) => (
+            <tr key={p.id}>
+              <td>{p.kind === 'posting' ? 'Posting' : 'Reversal'}</td>
+              <td>{amount(p.amount_minor)}</td>
+              <td>{p.proposed_by}</td>
+              <td>
+                <button type="button" className="btn btn-primary btn-sm" disabled={busyId === p.id} onClick={() => void decide(p.id, 'approved')}>
+                  Approve
+                </button>{' '}
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busyId === p.id} onClick={() => void decide(p.id, 'rejected')}>
+                  Reject
+                </button>
+                {errors[p.id] && <p className="ledger-error" role="alert">{errors[p.id]}</p>}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {proposals.map((proposal) => {
-              const isPending = pendingDecisions.has(proposal.id);
-              const showError = error !== null;
-              return (
-                <tr key={proposal.id}>
-                  <td>{proposal.kind === 'posting' ? 'Posting' : 'Reversal'}</td>
-                  <td>{formatAmount(proposal.amount_minor)}</td>
-                  <td>{proposal.proposed_by}</td>
-                  <td>
-                    <div className="btn-group">
-                      <button
-                        className="btn btn-primary btn-sm"
-                        disabled={isPending}
-                        onClick={() => handleApprove(proposal.id)}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        disabled={isPending}
-                        onClick={() => handleReject(proposal.id)}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                    {showError && (
-                      <p className="ledger-error" role="alert">
-                        {error}
-                      </p>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

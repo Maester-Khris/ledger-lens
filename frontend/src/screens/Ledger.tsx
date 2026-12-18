@@ -4,6 +4,7 @@ import { type PostingPage, type PostingSourceDto, type ToolInvocationDto, listPo
 import { CopyButton } from '../components/CopyButton';
 import { DemoPostings } from '../components/DemoPostings';
 import { CheckIcon, LockIcon, SearchIcon } from '../components/Icons';
+import { HeldPostings } from '../components/workspace/HeldPostings';
 import { type PostingStatus, type PostingView, toPostingView } from '../lib/postings';
 import { selectableRow } from '../lib/rowSelect';
 import { formatUtc, formatUtcFull } from '../lib/time';
@@ -79,9 +80,10 @@ function Provenance({ postingId }: ProvenanceProps) {
 interface ReverseActionProps {
   posting: PostingView;
   onReversed: (reversalId: string) => void;
+  onHeld: () => void;
 }
 
-function ReverseAction({ posting, onReversed }: ReverseActionProps) {
+function ReverseAction({ posting, onReversed, onHeld }: ReverseActionProps) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +94,10 @@ function ReverseAction({ posting, onReversed }: ReverseActionProps) {
     setError(null);
     try {
       const reversal = await reversePosting(posting.id);
-      if ('proposal_id' in reversal) setHeld(true);
+      if ('proposal_id' in reversal) {
+        setHeld(true);
+        onHeld();
+      }
       else onReversed(reversal.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The reversal was not posted');
@@ -146,6 +151,7 @@ export function Ledger() {
   const [includeStress, setIncludeStress] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [heldVersion, setHeldVersion] = useState(0);
 
   const fetchPage = useCallback(
     (cursor?: string) =>
@@ -257,6 +263,16 @@ export function Ledger() {
         <p className="ledger-error" role="alert">
           {error}
         </p>
+      )}
+
+      {!demoMode && (
+        <HeldPostings
+          refreshKey={heldVersion}
+          onDecided={(approved) => {
+            setHeldVersion((v) => v + 1);
+            if (approved) void load();
+          }}
+        />
       )}
 
       <div className="master-detail">
@@ -467,6 +483,7 @@ export function Ledger() {
                   <ReverseAction
                     key={selected.id}
                     posting={selected}
+                    onHeld={() => setHeldVersion((v) => v + 1)}
                     onReversed={(reversalId) => {
                       setSelectedId(reversalId);
                       void load();
