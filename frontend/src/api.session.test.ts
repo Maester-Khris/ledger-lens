@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { API_BASE, ChatScopeError, getDocument, getTerms, getTimeline, listDocuments, signIn, streamChat } from './api';
+import { API_BASE, ChatScopeError, getDocument, getTerms, getTimeline, listDocuments, listPostings, signIn, streamChat, uploadDocument } from './api';
 import { loadSession, saveSession } from './lib/session';
 
 type Call = { url: string; init?: RequestInit };
@@ -92,4 +92,14 @@ it('leaves a 404 without a household as a plain error', async () => {
   respondWith({ detail: 'not found' }, 404);
   const error = await streamChat('s1', 'hi', () => undefined).catch((e: unknown) => e);
   expect(error).not.toBeInstanceOf(ChatScopeError);
+});
+it('sends the bearer on the postings list and on document upload when signed in (N27)', async () => {
+  saveSession(session);
+  const calls = respondWith({ items: [], next_cursor: null, document_id: 'd1' });
+  await listPostings();
+  await uploadDocument(new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+  const postings = calls.find((c) => c.url.startsWith(`${API_BASE}/postings`));
+  expect(new Headers(postings?.init?.headers).get('Authorization')).toBe('Bearer t0k');
+  expect(headersOf(calls, '/documents').get('Authorization')).toBe('Bearer t0k');
+  expect(headersOf(calls, '/documents').has('Content-Type')).toBe(false); // the browser sets the multipart boundary
 });
