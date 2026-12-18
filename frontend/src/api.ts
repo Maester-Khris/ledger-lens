@@ -131,7 +131,7 @@ export function uploadDocument(file: File): Promise<{ document_id: string }> {
   form.append('file', file);
   form.append('document_key', documentKeyFromName(file.name));
   form.append('title', file.name);
-  return fetch(`${API_BASE}/documents`, { method: 'POST', body: form }).then((r) => json<{ document_id: string }>(r));
+  return fetch(`${API_BASE}/documents`, { method: 'POST', headers: authHeaders(), body: form }).then((r) => json<{ document_id: string }>(r));
 }
 
 export interface StreamChatOptions { documentId?: string; householdId?: string }
@@ -396,7 +396,7 @@ export function listPostings(options: ListPostingsOptions = {}): Promise<Posting
     limit: options.limit,
     cursor: options.cursor,
   });
-  return fetch(url).then((r) => json<PostingPage>(r));
+  return fetch(url, { headers: authHeaders() }).then((r) => json<PostingPage>(r));
 }
 
 // The key is derived from the posting, so a double click or a retry replays the same reversal.
