@@ -31,3 +31,9 @@ class MakerCheckerViolation(DomainError):
     type_slug = "maker-checker"
     title = "This proposal needs a different approver"
     is_fault = False
+
+
+class ProposalNotFound(DomainError):
+    status = 404
+    type_slug = "proposal-not-found"
+    title = "Posting proposal not found"
