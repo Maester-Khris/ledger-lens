@@ -4,13 +4,16 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.orm import Session
 
+from app.access import dao as access_dao
 from app.access import guard
 from app.access.types import Operation, Principal
 from app.billing import dao as billing_dao
 from app.deps import get_scoped_principal, get_session, get_tenant_id
+from app.governance.dao import propose_posting, propose_reversal
 from app.ledger.dao import (
     MAX_IDEMPOTENCY_KEY_LENGTH,
     AccountLabel,
@@ -139,7 +142,15 @@ def _respond(session: Session, response: Response, result: PostingResult) -> Pos
     return posting_out(result.posting, reversed_by, _labels_for(session, [result.posting]))
 
 
-@write_router.post("", status_code=201, response_model=PostingOut)
+HELD = {202: {"description": "Over the threshold: held for a second billing_ops user (N29)"}}
+
+
+def _held(session: Session, proposal) -> JSONResponse:
+    return JSONResponse(status_code=202, content={
+        "proposal_id": str(proposal.id), "proposed_by": access_dao.display_name(session, proposal.proposed_by)})
+
+
+@write_router.post("", status_code=201, response_model=PostingOut, responses=HELD)
 def create_posting_endpoint(
     body: PostingIn,
     response: Response,
@@ -147,7 +158,7 @@ def create_posting_endpoint(
     tenant_id: TenantDep,
     principal: Annotated[Principal, Depends(get_scoped_principal)],
     idempotency_key: Annotated[str | None, Header()] = None,
-) -> PostingOut:
+) -> PostingOut | JSONResponse:
     # matrix has no manual-posting operation so it reuses the billing-ops gate
     guard.require(session, principal, Operation.reverse_posting)
     key = _require_idempotency_key(idempotency_key)
@@ -159,12 +170,15 @@ def create_posting_endpoint(
         source=PostingSource(body.source),
         entries=tuple(EntryInput(e.account_id, e.direction, e.amount) for e in body.entries),
     )
+    proposal = propose_posting(session, request, principal.user_id)
+    if proposal is not None:
+        return _held(session, proposal)
     with ledger_transaction(session):
         result = create_posting(session, request)
     return _respond(session, response, result)
 
 
-@write_router.post("/{posting_id}/reversal", status_code=201, response_model=PostingOut)
+@write_router.post("/{posting_id}/reversal", status_code=201, response_model=PostingOut, responses=HELD)
 def reverse_posting_endpoint(
     posting_id: uuid.UUID,
     response: Response,
@@ -172,9 +186,13 @@ def reverse_posting_endpoint(
     tenant_id: TenantDep,
     principal: Annotated[Principal, Depends(get_scoped_principal)],
     body: ReversalIn | None = None,
-) -> PostingOut:
+) -> PostingOut | JSONResponse:
     # matrix has no manual-posting operation so it reuses the billing-ops gate
     guard.require(session, principal, Operation.reverse_posting)
+    proposal = propose_reversal(session, tenant_id=tenant_id, posting_id=posting_id,
+                                description=body.description if body else None, proposer=principal.user_id)
+    if proposal is not None:
+        return _held(session, proposal)
     with ledger_transaction(session):
         result = reverse_posting(
             session, tenant_id=tenant_id, posting_id=posting_id, description=body.description if body else None

@@ -6,7 +6,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import config
 from app.problem import install_problem_handlers
-from app.routes import health, postings, fee_runs, tool_invocations, gl_exports, documents, chat, reviews, stats, guests, contract_terms, document_timeline, session
+from app.routes import health, postings, posting_proposals, fee_runs, tool_invocations, gl_exports, documents, chat, reviews, stats, guests, contract_terms, document_timeline, session
 from app.tracing import flush_tracing
 
 from app.sentry_scrub import scrub_event
@@ -76,7 +76,7 @@ ROUTERS = (
     documents.router, chat.router, stats.router, guests.router, contract_terms.router, document_timeline.router,
 )
 # Public writes to shared state (corpus, ledger, billing, exports): not mounted in the public demo.
-WRITE_ROUTERS = (documents.write_router, postings.write_router, fee_runs.write_router, gl_exports.write_router)
+WRITE_ROUTERS = (documents.write_router, postings.write_router, posting_proposals.router, fee_runs.write_router, gl_exports.write_router)
 
 
 def include_routes(app: FastAPI, *, demo_mode: bool) -> None:

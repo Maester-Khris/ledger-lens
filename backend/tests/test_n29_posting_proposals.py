@@ -50,6 +50,7 @@ def _existing(db_session, tenant_id, w, amount, key=None) -> uuid.UUID:
     result = create_posting(db_session, PostingRequest(
         tenant_id=tenant_id, idempotency_key=key or f"orig-{uuid.uuid4().hex[:8]}", description="Original",
         entries=(EntryInput(w.cash.id, Direction.debit, amount), EntryInput(w.revenue.id, Direction.credit, amount))))
+    db_session.commit()
     return result.posting.id
 
 
