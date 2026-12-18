@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { API_BASE, ChatScopeError, getDocument, getTerms, getTimeline, listDocuments, listPostings, signIn, streamChat, uploadDocument } from './api';
+import { API_BASE, ChatScopeError, getDocument, getTerms, getTimeline, listDocuments, listPostings, signIn, streamChat, uploadDocument, decidePostingProposal, listPostingProposals } from './api';
 import { loadSession, saveSession } from './lib/session';
 
 type Call = { url: string; init?: RequestInit };
@@ -108,4 +108,14 @@ it('reads a 202 from the reversal route as a held proposal (N29)', async () => {
   respondWith({ proposal_id: 'p1', proposed_by: 'Claire' }, 202);
   const { reversePosting } = await import('./api');
   expect(await reversePosting('x1')).toEqual({ proposal_id: 'p1', proposed_by: 'Claire' });
+});
+it('lists and decides posting proposals with the bearer (N29)', async () => {
+  saveSession(session);
+  const calls = respondWith([]);
+  await listPostingProposals();
+  await decidePostingProposal('p1', 'approved');
+  expect(headersOf(calls, '/posting-proposals').get('Authorization')).toBe('Bearer t0k');
+  const decision = calls.find((c) => c.url === `${API_BASE}/posting-proposals/p1/decision`);
+  expect(new Headers(decision?.init?.headers).get('Authorization')).toBe('Bearer t0k');
+  expect(JSON.parse(String(decision?.init?.body))).toEqual({ decision: 'approved', reason: null });
 });
