@@ -11,6 +11,7 @@ from app import config  # noqa: E402
 from app.assistant.graph import eval_config_hash  # noqa: E402
 from app.assistant.runtime import get_runtime  # noqa: E402
 from app.documents import dao as documents_dao  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 from app.ledger.types import DEMO_TENANT_ID  # noqa: E402
 from app.retrieval.search import dense_matches  # noqa: E402
@@ -26,14 +27,15 @@ def best_dense_score(session, runtime, question: str) -> float | None:
     query = documents_dao.tokenize_known_values(session, DEMO_TENANT_ID, question, config.require("PII_HMAC_KEY"),
                                                 config.require("PII_VAULT_KEY"))
     scores = [score for _, score in dense_matches(session, tenant_id=DEMO_TENANT_ID, query=query,
-                                                  embeddings=runtime.embeddings, vector_index=runtime.vector_index)]
+                                                  embeddings=runtime.embeddings, vector_index=runtime.vector_index,
+                                                  document_ids=documents_dao.tenant_document_ids(session, DEMO_TENANT_ID))]
     return max(scores, default=None)
 
 
 def main() -> None:
     cases = json.loads(GOLDEN.read_text())
     runtime = get_runtime()
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         rows = [{"id": c["id"], "category": c["category"], "expect": c["expect"], "retrieval": c.get("retrieval", False),
                  "best_dense_score": best_dense_score(session, runtime, c["question"])} for c in cases]
     floor = [r["best_dense_score"] for r in rows if r["retrieval"] and r["best_dense_score"] is not None]

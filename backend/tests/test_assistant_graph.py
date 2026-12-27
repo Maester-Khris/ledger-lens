@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from sqlalchemy import select
 
+from app.access.types import Principal
 from app.assistant.graph import Answer, ContractSection, NO_EVIDENCE_MESSAGE, build_graph, RECURSION_LIMIT
 from app.assistant.tools import ToolContext, default_tools
 from app.documents import dao as documents_dao
@@ -28,7 +29,8 @@ def _ctx(db_session, tenant_id, embeddings, index):
     import uuid
     from app import config
     return ToolContext(session=db_session, tenant_id=tenant_id, session_id="s1", turn_id=uuid.uuid4(),
-                       embeddings=embeddings, vector_index=index, model=MODEL, hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)
+                       embeddings=embeddings, vector_index=index, model=MODEL, hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY,
+                       principal=Principal(kind="anonymous", tenant_id=tenant_id))
 
 
 def _search_call(query):
@@ -53,9 +55,11 @@ def indexed(db_session, tenant_id):
 
 
 def _element_id(db_session, tenant_id, indexed):
+    from app.documents import dao as documents_dao
     from app.retrieval.search import search
     embeddings, index = indexed
-    return str(search(db_session, tenant_id=tenant_id, query="annual rate", embeddings=embeddings, vector_index=index)[0].element_id)
+    return str(search(db_session, tenant_id=tenant_id, query="annual rate", embeddings=embeddings, vector_index=index,
+                      document_ids=documents_dao.tenant_document_ids(db_session, tenant_id))[0].element_id)
 
 
 def test_answer_with_verified_citation(db_session, tenant_id, indexed):
@@ -204,7 +208,7 @@ def test_turn_timeout_cancels_the_model_call_and_saves_timed_out(session_factory
                                tools=default_tools())
 
     async def ask():
-        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id="timeout-turn", message="What is the fee?",
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
 

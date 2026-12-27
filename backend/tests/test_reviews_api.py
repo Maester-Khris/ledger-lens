@@ -9,6 +9,9 @@ from app.contracts.types import FieldRouting
 from app.documents.models import DocumentElement
 from tests.support import verify_all
 from tests.test_retrieval_index import parsed_version
+import pytest
+
+pytestmark = pytest.mark.usefixtures("as_billing_ops")
 
 CONFIG = dao.RunConfig("contract-terms-v1", "scripted", "p", Decimal(0), "c" * 64, "d" * 64)
 

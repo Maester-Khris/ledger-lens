@@ -9,6 +9,8 @@ from app import config
 from app.assistant.models import ChatFeedback, ChatOutcome, ChatTurn, FeedbackRating
 from app.ledger.db import make_session_factory
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")  # guests outside the demo: bound like the demo binds them
+
 
 def _guest(client) -> dict[str, str]:
     return {"X-Guest-Id": client.post("/guests").json()["id"]}

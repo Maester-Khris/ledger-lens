@@ -12,6 +12,9 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import dao as access_dao
+from app.access import rls
+from app.access.types import Principal
 from app.assistant import dao as assistant_dao
 from app.assistant.graph import eval_config_hash
 from app.contracts import dao as contracts_dao
@@ -112,13 +115,47 @@ def cached_dashboard_stats(
     hit = _cache.get(tenant_id)
     if hit is not None and clock() - hit[0] < ttl:
         return hit[1]
-    stats = dashboard_stats(session, tenant_id, now=datetime.now(timezone.utc))
+    stats = _firm_wide_stats(session, tenant_id)
     _cache[tenant_id] = (clock(), stats)
     return stats
 
 
+def _firm_wide_stats(session: Session, tenant_id: uuid.UUID) -> DashboardStats:
+    """The cache is shared by every caller of the tenant, so it is never filled through a session that row-level security
+    has narrowed to the caller's households. A session of its own, so the caller's context is left as it was."""
+    ctx = rls.current_context(session)
+    if ctx is not None and ctx.role == "firm":
+        return dashboard_stats(session, tenant_id, now=datetime.now(timezone.utc))
+    with Session(bind=session.get_bind()) as firm_session:
+        rls.bind(firm_session, rls.FIRM_CONTEXT)
+        return dashboard_stats(firm_session, tenant_id, now=datetime.now(timezone.utc))
+
+
 def invalidate_dashboard_stats(tenant_id: uuid.UUID) -> None:
     _cache.pop(tenant_id, None)
+
+
+def scoped_dashboard_stats(stats: DashboardStats, session: Session, tenant_id: uuid.UUID, principal: Principal) -> DashboardStats:
+    """A caller whose role sees only part of the book (an advisor; the admin sees no client documents at all): the document
+    counts and the two work queues are theirs, uncached. Index size, last ingestion, chat volume and eval are firm-wide
+    health figures with no household in them and stay as cached."""
+    allowed = set(documents_dao.allowed_document_ids(session, tenant_id, principal))
+    rows = documents_dao.list_documents(session, tenant_id, list(allowed))
+    states = [version_status(PIPELINE, row.events).state for row in rows]
+    households = access_dao.allowed_households(session, principal)
+    scoped_to = (
+        documents_dao.client_document_ids_in_households(session, tenant_id, households),
+        assistant_dao.turn_ids_in_households(session, tenant_id, households),
+    )
+    return dataclasses.replace(
+        stats,
+        documents_total=len(rows),
+        documents_indexed=states.count("ready"),
+        documents_processing=states.count("processing"),
+        documents_failed=states.count("failed"),
+        reviews_pending=sum(1 for item in contracts_dao.pending_reviews(session, tenant_id) if item.document_id in allowed),
+        approvals_pending=governance_dao.count_pending(session, tenant_id, scoped_to=scoped_to),
+    )
 
 
 def with_guest_queues(stats: DashboardStats, session: Session, tenant_id: uuid.UUID,

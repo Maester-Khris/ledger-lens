@@ -4,13 +4,16 @@ import time
 
 from langchain_core.messages import AIMessage
 
+from app.access.types import Principal
 from app import config
+from app.access.types import Operation
 from app.assistant import dao
 from app.assistant.graph import Answer
 from app.assistant.models import ChatOutcome
 from app.assistant.service import AssistantRuntime, run_turn
 from app.assistant.tools import NoArgs, ToolSpec, default_tools
 from app.documents import dao as documents_dao
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import make_session_factory
 from app.retrieval.vector_index import InMemoryVectorIndex
 from tests.fakes import RecordingEmbeddings, SlowScriptedChatModel
@@ -35,14 +38,14 @@ def _runtime(model, tools=None):
 
 def _ask(factory, runtime, tenant_id, session_id, message="What is the fee?"):
     async def go():
-        return [e async for e in run_turn(session_factory=factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id=session_id, message=message,
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
     return asyncio.run(go())
 
 
 def test_a_turn_holds_no_connection_while_waiting_on_the_model(migrated_test_database, tenant_id):
-    factory = make_session_factory(config.TEST_DATABASE_URL)  # its own pool: nothing else checks out from it
+    factory = bound_factory(make_session_factory(config.TEST_DATABASE_URL), FIRM_CONTEXT)  # its own pool: nothing else checks out from it
     pool = factory.kw["bind"].pool
     model = ProbingChatModel(delay=0.4, probe=pool.checkedout, seen=[],
                              replies=[AIMessage(content="done"), Answer(text="", citations=[], refused=True)])
@@ -60,12 +63,13 @@ def test_question_tokens_are_committed_even_when_no_tool_runs(session_factory, t
 
 
 def test_a_failing_tool_returns_its_connection(migrated_test_database, tenant_id):
-    factory = make_session_factory(config.TEST_DATABASE_URL)
+    factory = bound_factory(make_session_factory(config.TEST_DATABASE_URL), FIRM_CONTEXT)
 
     def explode(ctx, args):
         raise RuntimeError("tool failed")
 
-    broken = ToolSpec(name="search_contracts", description="always fails", args_model=NoArgs, run=explode)
+    broken = ToolSpec(name="search_contracts", description="always fails", args_model=NoArgs, run=explode,
+                      operation=Operation.chat_read_client_docs)
     model = SlowScriptedChatModel(delay=0, replies=[
         AIMessage(content="", tool_calls=[{"name": "search_contracts", "args": {}, "id": "c1"}])])
     final = _ask(factory, _runtime(model, tools=[broken]), tenant_id, "broken-tool")[-1]
@@ -74,7 +78,7 @@ def test_a_failing_tool_returns_its_connection(migrated_test_database, tenant_id
 
 
 async def _consume(factory, runtime, tenant_id):
-    async for _ in run_turn(session_factory=factory, runtime=runtime, tenant_id=tenant_id, session_id="cancelled-turn",
+    async for _ in run_turn(session_factory=factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id, session_id="cancelled-turn",
                             message="What is the fee?", hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY):
         pass
 
@@ -107,7 +111,7 @@ def _ask_as(factory, tenant_id, session_id, message, guest_id):
     model = SlowScriptedChatModel(delay=0, replies=[AIMessage(content="done"), Answer(text="", citations=[], refused=True)])
 
     async def go():
-        return [e async for e in run_turn(session_factory=factory, runtime=_runtime(model), tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=factory, runtime=_runtime(model), principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id=session_id, message=message, guest_id=guest_id,
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
     asyncio.run(go())

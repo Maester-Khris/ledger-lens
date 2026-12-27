@@ -13,6 +13,7 @@ from typing import Protocol
 from app.contracts import dao as contracts_dao
 from app.contracts.dao import AdjudicatedLabel
 from app.documents import dao as documents_dao
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from scripts.evalkit.cases import Case, validate
@@ -361,7 +362,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     out: Path = args.out
 
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         doc_rows = documents_dao.list_documents(session, DEMO_TENANT_ID)
         docs_by_key = {row.document.document_key: row.document for row in doc_rows}
         sorted_keys = sorted(docs_by_key)

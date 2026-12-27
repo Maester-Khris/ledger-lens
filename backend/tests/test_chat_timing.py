@@ -1,9 +1,13 @@
+import pytest
+
 import uuid
 
 from sqlalchemy import select
 
 from app.assistant.models import ChatTurnTiming
 from app.assistant.models import ChatOutcome, ChatTurn
+pytestmark = pytest.mark.usefixtures("no_token_allowed")  # guests outside the demo: bound like the demo binds them
+
 
 def _guest(client) -> dict[str, str]:  # copied from test_chat_feedback.py
     return {"X-Guest-Id": client.post("/guests").json()["id"]}

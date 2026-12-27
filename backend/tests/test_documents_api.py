@@ -1,3 +1,4 @@
+import pytest
 import uuid
 from pathlib import Path
 
@@ -6,6 +7,8 @@ from app.documents import dao
 from app.documents.models import DocumentElement
 from app.documents.redact import PiiSpan, apply_redaction
 from app.documents.types import ElementKind, VersionStage
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed", "as_billing_ops")  # uploads need a signed-in billing_ops user
 
 FIXTURE = Path(__file__).parent / "fixtures" / "documents" / "client_agreement.pdf"
 
@@ -81,11 +84,13 @@ def test_original_file_download(client):
 def test_unknown_document_is_404(client):
     response = client.get("/documents/00000000-0000-0000-0000-000000000000")
 
-def test_original_file_is_cached_as_immutable(client):
+@pytest.mark.parametrize(("demo_mode", "expected"), [(True, "private, max-age=31536000, immutable"), (False, "private, no-store")])
+def test_original_file_is_cached_as_immutable_only_in_the_public_demo(client, monkeypatch, demo_mode, expected):
     body = _post(client).json()
+    monkeypatch.setattr(config, "DEMO_MODE", demo_mode)
     response = client.get(f"/documents/{body['document_id']}/versions/1/file")
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert response.headers["cache-control"] == expected
 
 
 def test_the_list_and_the_detail_carry_the_description_when_there_is_one(client, db_session):

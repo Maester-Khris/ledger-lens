@@ -112,7 +112,7 @@ def _post_run(client, household_id, start="2026-07-01", end="2026-09-30"):
     return client.post("/fee-runs", json={"household_id": str(household_id), "period_start": start, "period_end": end})
 
 
-def test_fee_run_endpoint_creates_then_replays(client, db_session, tenant_id):
+def test_fee_run_endpoint_creates_then_replays(client, db_session, tenant_id, as_billing_ops):
     scenario = build_fee_scenario(db_session, tenant_id)
     first = _post_run(client, scenario.household_id)
     second = _post_run(client, scenario.household_id)
@@ -124,7 +124,7 @@ def test_fee_run_endpoint_creates_then_replays(client, db_session, tenant_id):
     assert fetched.status_code == 200 and fetched.json()["posting_id"] == body["posting_id"]
 
 
-def test_fee_run_endpoint_maps_business_errors(client, db_session, tenant_id):
+def test_fee_run_endpoint_maps_business_errors(client, db_session, tenant_id, as_billing_ops):
     scenario = build_fee_scenario(db_session, tenant_id)
     assert _post_run(client, uuid.uuid4()).json()["type"] == "/problems/household-not-found"
     missing = _post_run(client, scenario.household_id, start="2026-10-01", end="2026-12-31")
@@ -133,5 +133,5 @@ def test_fee_run_endpoint_maps_business_errors(client, db_session, tenant_id):
     assert backwards.status_code == 422 and backwards.json()["type"] == "/problems/request-invalid"
 
 
-def test_unknown_fee_calculation_is_404(client):
+def test_unknown_fee_calculation_is_404(client, as_billing_ops):
     assert client.get(f"/fee-calculations/{uuid.uuid4()}").status_code == 404

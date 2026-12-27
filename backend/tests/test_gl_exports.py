@@ -93,7 +93,7 @@ def no_settle(client):
     return client
 
 
-def test_export_endpoints_create_and_download(no_settle, db_session, tenant_id):
+def test_export_endpoints_create_and_download(no_settle, db_session, tenant_id, as_billing_ops):
     _billed_scenario(db_session, tenant_id)
     created = no_settle.post("/gl-exports", json={"period_start": "2026-07-01", "period_end": "2026-09-30", "currency": "CAD"})
     assert created.status_code == 201
@@ -103,7 +103,7 @@ def test_export_endpoints_create_and_download(no_settle, db_session, tenant_id):
     assert download.text.splitlines()[-1] == "TOTAL,,CAD,3669.41,3669.41,0.00,"
 
 
-def test_export_endpoint_errors(no_settle):
+def test_export_endpoint_errors(no_settle, as_billing_ops):
     assert no_settle.get(f"/gl-exports/{uuid.uuid4()}.csv").status_code == 404
     unknown = no_settle.post("/gl-exports", json={"period_start": "2026-07-01", "period_end": "2026-09-30", "currency": "EUR"})
     assert unknown.status_code == 422 and unknown.json()["type"] == "/problems/unknown-currency"

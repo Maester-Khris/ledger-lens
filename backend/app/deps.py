@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import logging
 import math
 import uuid
@@ -8,10 +9,13 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import dao as access_dao
+from app.access import rls
+from app.access.types import Principal
 from app.assistant import admission
 from app.assistant import dao as assistant_dao
 from app.assistant.admission import Slot
-from app.errors import AssistantBusy, GuestRequired, RateLimited
+from app.errors import AssistantBusy, GuestRequired, RateLimited, Unauthorized
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 from app.rate_limit import RedisWindowLimiter, SlidingWindowLimiter, admit
@@ -49,6 +53,49 @@ def get_guest_id(
     """Attribution only: a missing, malformed or unknown id resolves to None, never an error."""
     guest_id = parse_guest_header(x_guest_id)
     return None if guest_id is None else assistant_dao.touch_guest(session, tenant_id, guest_id)
+
+
+def _bearer_token(authorization: str) -> str:
+    scheme, _, token = authorization.strip().partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        raise Unauthorized("Authorization header must be a Bearer token.")
+    return token
+
+
+def get_principal(
+    session: Annotated[Session, Depends(get_session)],
+    tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
+    authorization: Annotated[str | None, Header()] = None,
+    guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)] = None,
+) -> Principal:
+    """Resolve Authorization Bearer token, guest header, or anonymous fallback into a Principal."""
+    if authorization is None:
+        if guest_id is not None:
+            principal = Principal(kind="guest", tenant_id=tenant_id, guest_id=guest_id)
+        else:
+            principal = Principal(kind="anonymous", tenant_id=tenant_id)
+    else:
+        token = _bearer_token(authorization)
+        resolved = access_dao.resolve_token(session, token, datetime.now(timezone.utc))
+        if resolved is None or resolved.tenant_id != tenant_id:
+            raise Unauthorized("Sign-in required or invalid.")
+        principal = resolved
+    rls.bind(session, rls.context_for(session, principal))
+    return principal
+
+
+def get_scoped_principal(
+    session: Annotated[Session, Depends(get_session)],
+    tenant_id: Annotated[uuid.UUID, Depends(get_tenant_id)],
+    authorization: Annotated[str | None, Header()] = None,
+    guest_id: Annotated[uuid.UUID | None, Depends(get_guest_id)] = None,
+) -> Principal:
+    """`get_principal` for the household-scoped routes (chat, document reads): without a token there is a caller only in
+    the public demo. A presented token must resolve; it is never downgraded to a guest."""
+    if authorization is None and not config.DEMO_MODE:
+        raise Unauthorized("Sign-in required or invalid.")
+    return get_principal(session, tenant_id, authorization, guest_id)
 
 
 def decided_by(guest_id: uuid.UUID | None) -> str:
@@ -117,10 +164,9 @@ async def take_turn_slot() -> AsyncIterator[Slot]:
     dependencies resolve, and a refused turn must write nothing and use none of the guest's rate-limit allowance.
     Async on purpose: FastAPI runs a sync generator dependency in its thread pool, so the count would change on a worker
     thread here and on the event loop in _TurnStream, and an unlocked += / -= across threads can lose an update for good.
-    Releases only when an exception passes through it (a later dependency or the route failed before a response
-    existed). Once a response exists, the response owns the slot. This relies only on exceptions reaching a yield
-    dependency, which every FastAPI version does, and not on when its normal exit runs (that differs between 0.115 and
-    0.143)."""
+    Releases on any exit, including the normal one after a 422 (body validation fails without an exception reaching
+    this generator), unless a _TurnStream took the slot over (handed_off). The flag matters because the normal exit runs
+    before the response is sent on some FastAPI versions and after it on others."""
     limit = config.CHAT_MAX_IN_FLIGHT
     try:
         slot = admission.admit(limit)
@@ -129,6 +175,6 @@ async def take_turn_slot() -> AsyncIterator[Slot]:
         raise AssistantBusy(admission.retry_after_seconds(config.CHAT_BUSY_RETRY_SECONDS))
     try:
         yield slot
-    except BaseException:
-        slot.release()
-        raise
+    finally:
+        if not slot.handed_off:
+            slot.release()

@@ -1,10 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowUpIcon, SparkleIcon } from '../components/Icons';
+import { SparkleIcon } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { ApprovalCard } from '../components/ApprovalCard';
-import { StatusPill } from '../components/StatusPill';
-import { BusyError, type ChatEvent, type Citation, type ToolInvocationDto, type DocumentSummary, type UnvalidatedDto, listDocuments, streamChat, listToolInvocations } from '../api';
+import { BusyError, ChatScopeError, type ChatEvent, type Citation, type ToolInvocationDto, type DocumentSummary, type UnvalidatedDto, type TurnScope, listDocuments, streamChat, listToolInvocations } from '../api';
 import { DocumentCards } from '../components/workspace/DocumentCards';
 import { ScopeChip } from '../components/workspace/ScopeChip';
 import { DocumentPanel, type PanelTab } from '../components/workspace/DocumentPanel';
@@ -14,6 +13,9 @@ import { AuditLog } from '../components/workspace/AuditLog';
 import { LedgerTimeline } from '../components/workspace/LedgerTimeline';
 import { UnvalidatedNotice } from '../components/workspace/UnvalidatedNotice';
 import { DocumentViewer } from '../components/DocumentViewer';
+import { AccessBar } from '../components/workspace/AccessBar';
+import { searchedFooter } from '../lib/chatScope';
+import { loadSession } from '../lib/session';
 import { busyMessage, isWaiting, nextBusyStep } from '../lib/busy';
 import { startersFor } from '../lib/starters';
 import { citationTarget, type ViewerTarget } from '../lib/viewer';
@@ -28,11 +30,15 @@ interface AssistantHeadProps {
 }
 
 function AssistantHead({ label, variant, detail }: AssistantHeadProps) {
+  const badgeTone = variant === 'accent' ? 'badge--ok' : variant === 'warning' ? 'badge--warn' : 'badge--neutral';
   return (
-    <div className="chat__assistant-head">
-      <SparkleIcon size={15} className="chat__sparkle" />
-      <StatusPill variant={variant}>{label}</StatusPill>
-      {detail && <span className="chat__tag mono">{detail}</span>}
+    <div className="chat-assistant-head">
+      <SparkleIcon size={15} className="chat-sparkle" />
+      <span className={`badge ${badgeTone} badge--pill chat-badge-upper`}>
+        <span className="badge-dot" aria-hidden="true" />
+        <span>{label}</span>
+      </span>
+      {detail && <span className="badge badge--neutral">{detail}</span>}
     </div>
   );
 }
@@ -46,6 +52,7 @@ type Turn = {
   citations: Citation[];
   unvalidated: UnvalidatedDto[];
   turnId: string | null;
+  scope?: TurnScope;
 };
 
 interface CitationCardProps {
@@ -56,26 +63,26 @@ interface CitationCardProps {
 function CitationCard({ citation, onOpen }: CitationCardProps) {
   const target = citationTarget(citation);
   return (
-    <div className="citation-card">
-      <div className="citation-card__head">
+    <div className="chat-citation-card">
+      <div className="chat-citation-head">
         {citation.kind === 'system' ? (
-          <span className="citation-card__doc">System · {citation.source}</span>
+          <span className="chat-why-doc">System · {citation.source}</span>
         ) : (
-          <span className="citation-card__doc">{citation.document_title ?? citation.tool}</span>
+          <span className="chat-why-doc">{citation.document_title ?? citation.tool}</span>
         )}
         {citation.page !== undefined && (
-          <span className="citation-card__loc">
+          <span className="mono chat-citation-loc">
             v{citation.version} · p.{citation.page}
             {citation.section ? ` · ${citation.section}` : ''}
           </span>
         )}
       </div>
-      {citation.quote && <p className="mono citation-card__excerpt">{citation.quote}</p>}
-      {citation.detail && <p className="mono citation-card__excerpt">{citation.detail}</p>}
-      <div className="citation-card__foot">
-        <span className="mono">{citation.id}</span>
+      {citation.quote && <blockquote className="clause-box">{citation.quote}</blockquote>}
+      {citation.detail && <blockquote className="clause-box">{citation.detail}</blockquote>}
+      <div className="chat-citation-foot">
+        <span className="mono chat-citation-id">{citation.id}</span>
         {target && (
-          <button type="button" className="citation-card__open" onClick={() => onOpen(target)}>
+          <button type="button" className="chat-citation-link" onClick={() => onOpen(target)}>
             Open page →
           </button>
         )}
@@ -112,6 +119,7 @@ export function Chat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [indexedCount, setIndexedCount] = useState<number | null>(null);
   const [viewer, setViewer] = useState<ViewerTarget | null>(null);
+  const [householdId, setHouseholdId] = useState<string | null>(null);
 
   const tabs: PanelTab[] = [
     ...(scopeId ? [
@@ -185,12 +193,12 @@ export function Chat() {
       if (event.type === 'progress') updateLast({ step: event.data.step });
       else if (event.type === 'unvalidated') setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, unvalidated: [...t.unvalidated, event.data] } : t)));
       else if (event.type === 'error') updateLast({ outcome: 'error', text: event.data.text });
-      else updateLast({ outcome: event.type, text: event.data.text, citations: event.data.citations, turnId: event.data.turn_id });
+      else updateLast({ outcome: event.type, text: event.data.text, citations: event.data.citations, turnId: event.data.turn_id, scope: event.data.scope });
     };
     try {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          await streamChat(sessionId, question, onEvent, { documentId: scopeId ?? undefined });
+          await streamChat(sessionId, question, onEvent, { documentId: scopeId ?? undefined, householdId: householdId ?? undefined });
           break;
         } catch (error) {
           if (error instanceof BusyError) {
@@ -208,6 +216,15 @@ export function Chat() {
             updateLast({ notice: null, outcome: 'error', text: busyMessage(until, current) });
             break;
           }
+          if (error instanceof ChatScopeError) {
+            if (error.kind === 'household-gone') setHouseholdId(null);
+            setSessionId(newSessionId());
+            setInputValue(question);
+            updateLast({ outcome: 'error', text: error.kind === 'rebind'
+              ? 'This conversation belonged to a different scope. A new session is ready: send your message again.'
+              : 'That household is no longer available. Scope is back to all households: send your message again.' });
+            break;
+          }
           updateLast({ outcome: 'error', text: error instanceof Error ? error.message : 'Chat failed' });
           break;
         }
@@ -220,57 +237,87 @@ export function Chat() {
   };
 
   return (
-    <div className="chat">
-      <div className="chat__header">
-        <div className="chat__header-main">
-          <span className="chat__breadcrumb">Chat</span>
-          <div className="chat__title-row">
-            <h1 className="chat__title">Ask your contracts</h1>
-            <Link to="/documents" className="chat__indexed-pill">
-              <StatusPill variant="accent" dot>
-                {indexedLabel(indexedCount)}
-              </StatusPill>
+    <>
+      <div className="app-page-header">
+        <div className="app-page-header-copy">
+          <h1 className="page-title">Ask your contracts</h1>
+          <div className="chat-header-meta">
+            <Link to="/documents" className="badge badge--ok badge--pill chat-badge-upper">
+              <span className="badge-dot" aria-hidden="true" />
+              <span>{indexedLabel(indexedCount)}</span>
             </Link>
-            <span className="chat__session mono">session {sessionId}</span>
+            <span className="session-chip">session {sessionId}</span>
           </div>
         </div>
         <button
           type="button"
-          className="btn btn-secondary chat__new-session"
+          className="btn btn-secondary btn-sm"
           onClick={() => startConversation(scopeId)}
         >
           + New session
         </button>
       </div>
 
-      <div className={`ws-layout${tabs.length ? ' ws-layout--with-panel' : ''}`}>
-        <div className="chat__column">
-          <div className="chat__scroll" ref={scrollRef}>
-            <div className="chat__thread">
-              {cardsOpen ? (
-                <DocumentCards documents={documents} selectedId={scopeId} onSelect={(id) => id !== scopeId && startConversation(id)} />
-              ) : (
-                <ScopeChip title={scoped?.title ?? null} onOpen={() => { setCardsOpen(true); setPanelOpen(true); }} onClear={() => startConversation(null)} />
-              )}
-              {turns.length === 0 && starters.length > 0 && (
-                <div className="chat__prompts">
-                  <span className="chat__prompts-label">Suggested questions</span>
-                  <div className="chat__prompt-chips">
-                    {starters.map((question) => (
-                      <button type="button" className="chat__prompt-chip" key={question} onClick={() => void ask(question)}>
-                        {question}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+      <div className="chat-workspace">
+        <div className="chat-main">
+          <form
+            className="chat-composer-card"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void ask(inputValue);
+            }}
+          >
+            <div className="chat-composer-row">
+              <input
+                ref={inputRef}
+                type="text"
+                className="chat-composer-input"
+                data-testid="chat-input"
+                placeholder="Ask about your indexed contracts…"
+                aria-label="Ask about your indexed contracts"
+                value={inputValue}
+                onChange={(event) => setInputValue(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary chat-send-btn"
+                data-testid="chat-send"
+                aria-label="Send message"
+                disabled={busy || !inputValue.trim()}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+            <p className="chat-composer-footnote">
+              Every number in an answer traces to the page it's cited from, checked before you see it - and the
+              assistant says so when it can't find one.
+            </p>
+          </form>
 
+          <AccessBar householdId={householdId} onHouseholdChange={(id) => { setHouseholdId(id); startConversation(null); }} />
+
+          {!cardsOpen && (
+            <ScopeChip
+              title={scoped?.title ?? null}
+              onOpen={() => { setCardsOpen(true); setPanelOpen(true); }}
+              onClear={() => startConversation(null)}
+            />
+          )}
+
+          {turns.length > 0 && (
+            <section className="chat-section chat-thread" ref={scrollRef}>
               {turns.map((turn, index) => (
-                <div className="chat__exchange" key={index}>
-                  <div className="chat__turn chat__turn--user">
-                    <div className="chat__bubble--user">{turn.question}</div>
+                <div className="chat-exchange" key={index}>
+                  <div className="chat-turn chat-turn--user">
+                    <div className="chat-bubble-user">{turn.question}</div>
                   </div>
-                  <div className="chat__turn chat__turn--assistant" aria-live="polite">
+                  <div
+                    className="card chat-turn chat-turn--assistant"
+                    aria-live="polite"
+                    data-testid={turn.outcome === 'pending' ? undefined : 'chat-answer'}
+                  >
                     {turn.outcome === 'pending' && (
                       <AssistantHead
                         label={turn.notice && busyUntil !== null ? busyMessage(busyUntil, now) : (turn.notice ?? turn.step ?? 'thinking')}
@@ -278,14 +325,16 @@ export function Chat() {
                       />
                     )}
                     {turn.unvalidated.map((notice, i) => (
-                      <UnvalidatedNotice key={i} notice={notice} />
+                      <div key={i} className="chat-unvalidated">
+                        <UnvalidatedNotice notice={notice} />
+                      </div>
                     ))}
                     {turn.outcome === 'answer' && (
                       <>
                         <AssistantHead label="Answer" variant="neutral" detail={`${turn.citations.length} citation(s)`} />
-                        <Markdown className="chat__prose" text={turn.text} />
+                        <Markdown className="chat-prose" text={turn.text} />
                         {turn.citations.length > 0 && (
-                          <div className="chat__citations">
+                          <div className="chat-citations">
                             {turn.citations.map((c) => (
                               <CitationCard key={c.id} citation={c} onOpen={setViewer} />
                             ))}
@@ -296,15 +345,15 @@ export function Chat() {
                     {turn.outcome === 'clarify' && (
                       <>
                         <AssistantHead label="Clarifying question" variant="neutral" />
-                        <Markdown className="chat__prose" text={turn.text} />
+                        <Markdown className="chat-prose" text={turn.text} />
                       </>
                     )}
                     {(turn.outcome === 'refused' || turn.outcome === 'error') && (
                       <>
                         <AssistantHead label={turn.outcome === 'refused' ? 'No answer' : 'Error'} variant="warning" />
-                        <Markdown className="chat__prose" text={turn.text} />
+                        <Markdown className="chat-prose" text={turn.text} />
                         {turn.citations.length > 0 && (
-                          <div className="chat__citations">
+                          <div className="chat-citations">
                             {turn.citations.map((c) => (
                               <CitationCard key={c.id} citation={c} onOpen={setViewer} />
                             ))}
@@ -313,56 +362,56 @@ export function Chat() {
                       </>
                     )}
                     {turn.turnId && <FeedbackControl key={turn.turnId} turnId={turn.turnId} />}
+                    {searchedFooter(turn.scope, loadSession() !== null) && (
+                      <p className="chat-composer-footnote" data-testid="chat-searched">{searchedFooter(turn.scope, loadSession() !== null)}</p>
+                    )}
                   </div>
                 </div>
               ))}
-              {approvals.length > 0 && (
-                <div className="chat__approvals">
-                  <span className="chat__approvals-label">Correction proposed in this session</span>
-                  {approvals.map((invocation) => (
-                    <ApprovalCard key={invocation.id} invocation={invocation} onDecided={() => { refreshApprovals(sessionId); setLedgerKey((k) => k + 1); setAuditKey((k) => k + 1); }} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+            </section>
+          )}
 
-          <div className="chat__composer">
-            <form
-              className="chat__composer-inner"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void ask(inputValue);
-              }}
-            >
-              <div className="chat__composer-bar">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  className="chat__composer-input"
-                  placeholder="Ask about your indexed contracts…"
-                  aria-label="Ask about your indexed contracts"
-                  value={inputValue}
-                  onChange={(event) => setInputValue(event.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="chat__composer-send"
-                  aria-label="Send message"
-                  disabled={busy || !inputValue.trim()}
-                >
-                  <ArrowUpIcon size={16} />
-                </button>
+          {turns.length === 0 && starters.length > 0 && (
+            <section className="chat-section">
+              <h2 className="section-heading">Suggested questions</h2>
+              <div className="prompt-chips">
+                {starters.map((question) => (
+                  <button type="button" className="prompt-chip" key={question} onClick={() => void ask(question)}>
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3.5 8h9M9 4.5L12.5 8 9 11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span>{question}</span>
+                  </button>
+                ))}
               </div>
-              <div className="chat__composer-foot">
-                Every number in an answer traces to the page it's cited from, checked before you see it - and the
-                assistant says so when it can't find one.
+            </section>
+          )}
+
+          {approvals.length > 0 && (
+            <section className="chat-section">
+              <h2 className="section-heading">Correction proposed in this session</h2>
+              <div className="chat-proposal-list">
+                {approvals.map((invocation) => (
+                  <ApprovalCard
+                    key={invocation.id}
+                    invocation={invocation}
+                    onDecided={() => { refreshApprovals(sessionId); setLedgerKey((k) => k + 1); setAuditKey((k) => k + 1); }}
+                  />
+                ))}
               </div>
-            </form>
-          </div>
+            </section>
+          )}
+
+          {cardsOpen && (
+            <section className="chat-section">
+              <DocumentCards documents={documents} selectedId={scopeId} onSelect={(id) => id !== scopeId && startConversation(id)} />
+            </section>
+          )}
         </div>
+
         {(panelOpen || window.matchMedia('(min-width: 1100px)').matches) && <DocumentPanel tabs={tabs} />}
       </div>
+
       {viewer && (
         <div className="viewer-sheet" role="dialog" aria-modal="false" aria-label={`${viewer.title} viewer`}>
           <Suspense fallback={<p className="viewer-sheet__loading">Loading viewer…</p>}>
@@ -376,6 +425,6 @@ export function Chat() {
           </Suspense>
         </div>
       )}
-    </div>
+    </>
   );
 }

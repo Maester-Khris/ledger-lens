@@ -18,6 +18,12 @@ class DocumentType(str, enum.Enum):
     contract = "contract"
 
 
+class DocumentScope(str, enum.Enum):
+    firm = "firm"
+    client = "client"
+    unassigned = "unassigned"
+
+
 class VersionStage(str, enum.Enum):
     stored = "stored"
     parsed = "parsed"

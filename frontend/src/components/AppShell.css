@@ -1,22 +1,85 @@
-.app-shell {
-  display: flex;
-  min-height: 100vh;
-  background: var(--color-bg);
+/* Replaced by src/redesign.css (.app-shell, .app-workspace, .app-topbar, .app-content). */
+
+/* Quiet persistent seeded-data disclosure strip across app routes and public Status/Changelog routes. */
+.app-demo-strip {
+  padding: 6px 32px;
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-muted);
 }
 
-.app-shell__content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+.pub-demo-strip {
+  background: var(--chrome-surface);
+  border-bottom: 1px solid var(--chrome-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--chrome-text-secondary);
 }
 
-@media (max-width: 860px) {
-  .app-shell {
-    flex-direction: column;
-  }
+.pub-demo-strip-inner {
+  max-width: var(--pub-max);
+  margin: 0 auto;
+  padding: 6px 24px;
+}
 
-  .app-shell__content {
-    padding-bottom: 64px;
+@media (max-width: 1023px) {
+  .app-demo-strip {
+    padding: 6px 16px;
   }
+}
+
+@media (max-width: 720px) {
+  /* backdrop-filter would turn the top bar into the containing block of the fixed bottom sheet. */
+  .shell-topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .pub-demo-strip-inner {
+    padding: 6px 16px;
+  }
+}
+
+/* Scope chip in the top bar. */
+.shell-topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }
+.shell-scope-chip { white-space: nowrap; }
+
+@media (max-width: 1023px) {
+  .shell-topbar { height: auto; min-height: 44px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; }
+  .shell-topbar-right { flex-wrap: wrap; margin-left: 0; width: 100%; }
+}
+
+/* Sidebar PLANNED pill for non-live routes + API health indicator dots. */
+.nav-planned-tag {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--chrome-muted);
+}
+
+.sidebar__status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--chrome-muted);
+}
+
+.sidebar__status-dot--connected {
+  background: var(--accent-on-dark);
+  box-shadow: 0 0 0 3px rgba(239, 198, 94, 0.18);
+}
+
+.sidebar__status-dot--checking {
+  background: var(--warn-dot);
+}
+
+.sidebar__status-dot--unreachable {
+  background: var(--danger-dot);
 }

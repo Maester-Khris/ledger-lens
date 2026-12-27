@@ -15,6 +15,7 @@ from app.billing.models import (  # noqa: E402
     FeeScheduleVersion, Household, HouseholdFeeAssignment,
 )
 from app.billing.types import FeeMethod  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 from app.ledger.models import Account  # noqa: E402
 from app.ledger.types import DEMO_TENANT_ID, NormalBalance  # noqa: E402
@@ -27,7 +28,7 @@ ID = {name: uuid.uuid5(uuid.NAMESPACE_URL, f"ledger-lens-demo/{name}") for name 
 
 
 def main() -> None:
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         if session.get(Household, ID["hh_tremblay"]) is not None:
             print("Demo data already present; nothing to do.")
             return

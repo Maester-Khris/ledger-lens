@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy import select
 
 from app import config
+from app.access.types import Principal
 from app.assistant.contract_tools import contract_tools
 from app.assistant.tools import ToolContext, execute
 from app.governance.dao import ModelConfig
@@ -19,7 +20,8 @@ TOOLS = {spec.name: spec for spec in contract_tools()}
 def _ctx(db_session, tenant_id):
     return ToolContext(session=db_session, tenant_id=tenant_id, session_id="s", turn_id=uuid.uuid4(),
                        embeddings=RecordingEmbeddings(), vector_index=InMemoryVectorIndex(),
-                       model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)
+                       model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY,
+                       principal=Principal(kind="anonymous", tenant_id=tenant_id))
 
 
 def test_compare_tool_is_citable_and_logs_the_amount(db_session, tenant_id):
@@ -67,7 +69,7 @@ def test_positive_gap_is_proposed_for_approval_and_posts_once(db_session, tenant
     invocation = db_session.scalars(select(ToolInvocation).where(ToolInvocation.tenant_id == tenant_id)).one()
     assert invocation.approval_required is True
     decision = decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved,
-                      decided_by="test", reason="contract says 0.85%")
+                      decided_by="test", approver=uuid.uuid4(), reason="contract says 0.85%")
     assert decision.posting_id is not None
 
 

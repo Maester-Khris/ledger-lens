@@ -5,6 +5,8 @@ import pytest
 from app.ledger.dao import EntryInput, PostingRequest, create_account, create_posting
 from app.ledger.types import Direction, NormalBalance
 
+pytestmark = pytest.mark.usefixtures("as_billing_ops")
+
 PROBLEM = "application/problem+json"
 
 

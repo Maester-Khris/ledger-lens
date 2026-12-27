@@ -1,37 +1,35 @@
+/* Legacy custom properties and utility classes kept for unmigrated screens.
+   Global resets, typography, buttons, and data-table base styles live in src/redesign.css. */
 :root {
   --color-surface: #ffffff;
   --color-on-accent: #ffffff;
-  --color-bg-hover: #fafafa;
-  --color-bg-muted: #f4f4f5;
-  --color-shadow: rgba(15, 20, 35, 0.08);
+  --color-bg-hover: #f8fafc;
+  --color-bg-muted: #e9eef3;
+  --color-shadow: rgba(14, 27, 44, 0.08);
   --z-sticky: 10;
   --z-sheet: 20;
-  /* Colors - near-monochrome base + one blue accent + semantic state colors */
-  --color-bg: #ffffff;
-  --color-bg-subtle: #f6f8fb;
-  --color-bg-dark: #0f1423;
-  --color-surface-dark: #18181b;
-  --color-text-primary: #111827;
-  --color-text-primary-dark: #ffffff;
-  --color-text-secondary: #4b5563;
-  --color-text-secondary-dark: #a1a1aa;
-  --color-border: #e5e7eb;
-  --color-border-dark: #27272a;
 
-  --color-accent: #3b82f6;
-  --color-accent-hover: #0a66c2;
-  --color-accent-tint: rgba(59, 130, 246, 0.08);
+  --color-bg: #f4f6f8;
+  --color-bg-subtle: #e9eef3;
+  --color-bg-dark: #0a1b30;
+  --color-surface-dark: #122740;
+  --color-text-primary: #0e1b2c;
+  --color-text-primary-dark: #f2f5f8;
+  --color-text-secondary: #3e5069;
+  --color-text-secondary-dark: #afc0d4;
+  --color-border: #d3dce6;
+  --color-border-dark: #2a4258;
 
-  --color-success: #16a34a;
-  --color-success-tint: rgba(22, 163, 74, 0.1);
-  --color-warning: #d97706;
-  --color-warning-tint: rgba(217, 119, 6, 0.1);
+  --color-accent: #8a6414;
+  --color-accent-hover: #6e510f;
+  --color-accent-tint: rgba(138, 100, 20, 0.08);
+
+  --color-success: #1e6b4f;
+  --color-success-tint: rgba(46, 158, 107, 0.1);
+  --color-warning: #ea580c;
+  --color-warning-tint: rgba(234, 88, 12, 0.1);
   --color-error: #dc2626;
   --color-error-tint: rgba(220, 38, 38, 0.1);
-
-  /* Typography */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   /* Spacing (8px grid) */
   --space-1: 8px;
@@ -50,147 +48,15 @@
   /* Motion */
   --motion-fast: 150ms ease;
   --motion-base: 200ms ease;
-
-  color-scheme: light;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: var(--font-sans);
-  background: var(--color-bg);
-  color: var(--color-text-primary);
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
   min-height: 100vh;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  margin: 0;
-  font-weight: 500;
-  color: inherit;
-}
-
-p {
-  margin: 0;
-}
-
-button,
-input,
-textarea {
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-a {
-  color: var(--color-accent);
-  text-decoration: none;
-  transition: color var(--motion-fast);
-}
-
-a:hover {
-  color: var(--color-accent-hover);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-/* Shared button styles */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 10px 16px;
-  transition: background var(--motion-fast), border-color var(--motion-fast),
-    color var(--motion-fast);
-  white-space: nowrap;
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.btn-primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.btn-secondary {
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  border-color: var(--color-border);
-}
-
-.btn-secondary:hover {
-  border-color: var(--color-text-secondary);
-}
-
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* Shared dense table styles */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.data-table th {
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 12px var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-
-.data-table tbody tr {
-  transition: background var(--motion-fast);
-}
-
-.data-table tbody tr:hover {
-  background: var(--color-bg-hover);
 }
 
 .data-table .num {
@@ -213,11 +79,12 @@ a:hover {
   color: var(--color-text-secondary);
   padding: 2px;
   border-radius: 4px;
+  cursor: pointer;
 }
 
 .copy-btn:hover {
-  color: var(--color-accent);
-  background: var(--color-accent-tint);
+  color: var(--accent, var(--color-accent));
+  background: var(--accent-soft, var(--color-accent-tint));
 }
 
 .panel {
@@ -225,6 +92,7 @@ a:hover {
   border-radius: var(--radius-card);
   padding: var(--space-3);
 }
+
 .panel__head {
   display: flex;
   align-items: center;
@@ -233,26 +101,25 @@ a:hover {
   margin-bottom: var(--space-2);
   flex-wrap: wrap;
 }
+
 .panel__title {
   font-size: 15px;
   font-weight: 600;
   display: flex;
   align-items: center;
 }
+
 .panel__hint {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
+
 .panel__footer-link {
   display: inline-block;
   margin-top: var(--space-2);
   font-size: 13px;
   font-weight: 500;
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  color: var(--accent, var(--color-accent));
 }
 
 tr[tabindex]:focus-visible {

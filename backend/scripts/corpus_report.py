@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -45,7 +46,7 @@ order by l.document_key
 
 def main() -> None:
     relationships = {s["key"]: s.get("relationship") for s in json.loads(MANIFEST.read_text())} if MANIFEST.exists() else {}
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         rows = [dict(r._mapping) for r in session.execute(QUERY)]
     for row in rows:
         row["seconds"] = float(row["seconds"]) if row["seconds"] is not None else None

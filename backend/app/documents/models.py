@@ -6,7 +6,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.documents.types import DocumentType, ElementKind, VersionStage
+from app.documents.types import DocumentScope, DocumentType, ElementKind, VersionStage
 from app.ledger.models import Base
 
 
@@ -93,3 +93,15 @@ class ElementBox(Base):
     __tablename__ = "element_boxes"
     element_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("document_elements.id"), primary_key=True)
     boxes: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+
+
+class DocumentPlacement(Base):
+    """Insert-only placement of a document (firm, client, or unassigned). Beside documents, which is append-only."""
+    __tablename__ = "document_placements"
+    __mapper_args__ = {"eager_defaults": True}
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id"), nullable=False)
+    scope: Mapped[DocumentScope] = mapped_column(SAEnum(DocumentScope, name="document_scope", native_enum=True), nullable=False)
+    household_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("households.id"), nullable=True)
+    placed_by: Mapped[str] = mapped_column(Text, nullable=False)
+    placed_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())

@@ -1,0 +1,80 @@
+/* Receipts list. Page-specific styles only; tokens come from redesign.css. */
+.rl-tamper-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  background: var(--bg-inset);
+}
+
+.rl-tamper-note p {
+  max-width: 62ch;
+}
+
+.rl-chain-head {
+  flex-wrap: wrap;
+}
+
+.rl-chain-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rl-chain-count {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.rl-table tbody td {
+  white-space: nowrap;
+}
+
+.rl-row--broken td {
+  background: var(--danger-bg);
+}
+
+.rl-hash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.rl-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 28px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-hover);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.rl-foot-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rl-foot-block .hash-digest {
+  overflow-wrap: anywhere;
+}
+
+.rl-anchor-text {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 720px) {
+  .rl-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

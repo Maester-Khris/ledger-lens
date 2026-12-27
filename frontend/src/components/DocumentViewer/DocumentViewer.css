@@ -1,25 +1,21 @@
+/* Drawer container and toolbar layout for the modal DocumentViewer sheet. */
 .doc-viewer {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--color-bg-subtle);
+  background: var(--bg-inset);
 }
 
-.doc-viewer__toolbar {
-  display: flex;
+.doc-viewer .doc-viewer__toolbar {
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
-  flex-wrap: wrap;
+  border-radius: 0;
+  padding: 12px 16px;
 }
 
 .doc-viewer__title {
-  font-size: 13px;
-  font-weight: 600;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -28,35 +24,19 @@
 }
 
 .doc-viewer__controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-shrink: 0;
 }
 
-.doc-viewer__btn {
-  min-width: 32px;
-  height: 32px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  font-size: 15px;
-  line-height: 1;
-}
-
-.doc-viewer__btn:hover:not(:disabled) {
-  border-color: var(--color-text-secondary);
-}
-
-.doc-viewer__btn:disabled {
-  opacity: 0.4;
+.doc-viewer__controls .pager-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .doc-viewer__page {
-  font-size: 12px;
-  min-width: 52px;
+  font-size: 11.5px;
+  min-width: 48px;
   text-align: center;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .doc-viewer__link {
@@ -64,25 +44,26 @@
   margin: 0 6px;
 }
 
-.doc-viewer__canvas-wrap {
+.doc-viewer .doc-viewer__canvas-wrap {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-2);
+  border-radius: 0;
   display: flex;
   justify-content: center;
   align-items: flex-start;
 }
 
 .doc-viewer__canvas {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .doc-viewer__message {
   font-size: 13px;
-  color: var(--color-text-secondary);
-  margin-top: var(--space-4);
+  color: var(--ink-muted);
+  margin-top: 32px;
 }
 
 .viewer-sheet {
@@ -91,21 +72,21 @@
   right: 0;
   bottom: 0;
   width: min(760px, 100vw);
-  z-index: var(--z-sheet);
-  border-left: 1px solid var(--color-border);
-  box-shadow: -4px 0 8px var(--color-shadow);
-  background: var(--color-bg-subtle);
+  z-index: 45;
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  background: var(--bg-inset);
 }
 
 .viewer-sheet__loading {
-  padding: var(--space-3);
+  padding: 24px;
   font-size: 13px;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .viewer-sheet {
-    animation: viewer-sheet-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: viewer-sheet-in 200ms var(--ease);
   }
 
   @keyframes viewer-sheet-in {
@@ -117,11 +98,5 @@
       transform: none;
       opacity: 1;
     }
-  }
-}
-
-@media (max-width: 860px) {
-  .viewer-sheet {
-    bottom: 64px;
   }
 }

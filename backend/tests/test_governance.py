@@ -24,7 +24,7 @@ def accounts(db_session, tenant_id):
     return receivable, income
 
 
-def _record(db_session, tenant_id, accounts, *, critical=True, amount=9_450_000):
+def _record(db_session, tenant_id, accounts, *, critical=True, amount=94_500):
     receivable, income = accounts
     proposed = (
         (EntryInput(receivable.id, Direction.debit, amount), EntryInput(income.id, Direction.credit, amount))
@@ -52,45 +52,45 @@ def test_recording_a_critical_invocation_pins_the_ai_configuration(db_session, t
     assert invocation.approval_required is True
     assert (invocation.model_id, invocation.prompt_version, invocation.temperature) == ("gpt-4o-2024-08-06", "tax-qa-v3", Decimal("0.20"))
     assert len(invocation.input_hash) == 64
-    assert invocation.proposed_entries[0]["amount"] == 9_450_000
+    assert invocation.proposed_entries[0]["amount"] == 94_500
 
 
 def test_approval_posts_exactly_the_proposed_entries(db_session, tenant_id, accounts):
     invocation = _record(db_session, tenant_id, accounts)
     decision = decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id,
-                      decision=ToolDecision.approved, decided_by="demo_user", reason="matches T4 box 14")
+                      decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason="matches T4 box 14")
     posting = get_posting(db_session, tenant_id=tenant_id, posting_id=decision.posting_id)
     assert posting.source is PostingSource.ai_tool
     assert posting.idempotency_key == f"ai:{invocation.id}"
     receivable, income = accounts
     assert {(e.account_id, e.direction, e.amount) for e in posting.entries} == {
-        (receivable.id, Direction.debit, 9_450_000), (income.id, Direction.credit, 9_450_000),
+        (receivable.id, Direction.debit, 94_500), (income.id, Direction.credit, 94_500),
     }
 
 
 def test_rejection_records_a_decision_without_posting(db_session, tenant_id, accounts):
     invocation = _record(db_session, tenant_id, accounts)
     decision = decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id,
-                      decision=ToolDecision.rejected, decided_by="demo_user", reason="wrong document")
+                      decision=ToolDecision.rejected, decided_by="demo_user", approver=uuid.uuid4(), reason="wrong document")
     assert decision.posting_id is None
 
 
 def test_an_invocation_is_decided_only_once(db_session, tenant_id, accounts):
     invocation = _record(db_session, tenant_id, accounts)
-    decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.rejected, decided_by="demo_user", reason=None)
+    decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.rejected, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
     with pytest.raises(AlreadyDecided):
-        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", reason=None)
+        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
 
 
 def test_non_critical_invocations_take_no_decision(db_session, tenant_id, accounts):
     invocation = _record(db_session, tenant_id, accounts, critical=False)
     with pytest.raises(NotCritical):
-        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", reason=None)
+        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
 
 
 def test_unknown_invocation_is_not_found(db_session, tenant_id):
     with pytest.raises(InvocationNotFound):
-        decide(db_session, tenant_id=tenant_id, invocation_id=uuid.uuid4(), decision=ToolDecision.approved, decided_by="demo_user", reason=None)
+        decide(db_session, tenant_id=tenant_id, invocation_id=uuid.uuid4(), decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
 
 
 def test_invalid_proposal_fails_approval_atomically(db_session, tenant_id, accounts):
@@ -103,7 +103,7 @@ def test_invalid_proposal_fails_approval_atomically(db_session, tenant_id, accou
         ),
     )
     with pytest.raises(PostingInvalid):
-        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", reason=None)
+        decide(db_session, tenant_id=tenant_id, invocation_id=invocation.id, decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
     assert db_session.get(ToolInvocationDecision, invocation.id) is None
 
 
@@ -130,7 +130,7 @@ def test_database_rejects_approval_without_posting(db_session, tenant_id, accoun
 def test_list_filters_pending_and_by_posting(db_session, tenant_id, accounts):
     pending = _record(db_session, tenant_id, accounts)
     approved = _record(db_session, tenant_id, accounts)
-    decision = decide(db_session, tenant_id=tenant_id, invocation_id=approved.id, decision=ToolDecision.approved, decided_by="demo_user", reason=None)
+    decision = decide(db_session, tenant_id=tenant_id, invocation_id=approved.id, decision=ToolDecision.approved, decided_by="demo_user", approver=uuid.uuid4(), reason=None)
     assert [inv.id for inv, _ in list_invocations(db_session, tenant_id=tenant_id, pending=True)] == [pending.id]
     by_posting = list_invocations(db_session, tenant_id=tenant_id, posting_id=decision.posting_id)
     assert [(inv.id, d.decision) for inv, d in by_posting] == [(approved.id, ToolDecision.approved)]
@@ -138,7 +138,7 @@ def test_list_filters_pending_and_by_posting(db_session, tenant_id, accounts):
 
 # --- API -------------------------------------------------------------------------------------
 
-def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts):
+def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts, as_billing_ops):
     invocation = _record(db_session, tenant_id, accounts)
     pending = client.get("/tool-invocations", params={"pending": "true"}).json()
     assert [row["id"] for row in pending] == [str(invocation.id)]
@@ -148,17 +148,17 @@ def test_decision_endpoint_and_listing(client, db_session, tenant_id, accounts):
     posting_id = created.json()["posting_id"]
     provenance = client.get("/tool-invocations", params={"posting_id": posting_id}).json()
     assert provenance[0]["model_id"] == "gpt-4o-2024-08-06"
-    assert provenance[0]["decision"]["decided_by"] == "demo_user"
+    assert provenance[0]["decision"]["decided_by"] == "default-billing-ops"  # the signed-in approver
 
     again = client.post(f"/tool-invocations/{invocation.id}/decision", json={"decision": "approved"})
     assert again.status_code == 409 and again.json()["type"] == "/problems/already-decided"
 
 
-def test_decision_endpoint_errors(client, db_session, tenant_id, accounts):
+def test_decision_endpoint_errors(client, db_session, tenant_id, accounts, as_billing_ops):
     lookup = _record(db_session, tenant_id, accounts, critical=False)
     assert client.post(f"/tool-invocations/{lookup.id}/decision", json={"decision": "approved"}).status_code == 422
     assert client.post(f"/tool-invocations/{uuid.uuid4()}/decision", json={"decision": "approved"}).status_code == 404
-def test_listing_labels_proposed_entries_with_account_names(client, db_session, tenant_id, accounts):
+def test_listing_labels_proposed_entries_with_account_names(client, db_session, tenant_id, accounts, as_billing_ops):
     _record(db_session, tenant_id, accounts)
     [row] = client.get("/tool-invocations", params={"pending": "true"}).json()
     assert [(e["account_name"], e["direction"]) for e in row["proposed_entries"]] == [

@@ -6,7 +6,7 @@ from app.config import parse_frontend_origins
 from app.main import install_cors
 
 ALLOWED = "https://ledgerlens.nknext.dev"
-REQUEST_HEADERS = "content-type,x-guest-id,idempotency-key,range"
+REQUEST_HEADERS = "content-type,x-guest-id,idempotency-key,range,authorization"
 
 
 def make_client(origins: list[str]) -> TestClient:

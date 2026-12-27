@@ -2,6 +2,7 @@ import json
 import uuid
 
 from app import config
+from app.access.types import Principal
 from app.assistant.tools import SearchArgs, ToolContext, default_tools
 from app.governance.dao import ModelConfig
 from app.retrieval.index import index_version
@@ -15,7 +16,7 @@ SEARCH = next(spec for spec in default_tools() if spec.name == "search_contracts
 def _search(db_session, tenant_id, embeddings, index, query):
     ctx = ToolContext(session=db_session, tenant_id=tenant_id, session_id="t1", turn_id=uuid.uuid4(), embeddings=embeddings,
                       vector_index=index, model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY,
-                      vault_key=config.PII_VAULT_KEY)
+                      vault_key=config.PII_VAULT_KEY, principal=Principal(kind="anonymous", tenant_id=tenant_id))
     return SEARCH.run(ctx, SearchArgs(query=query))
 
 

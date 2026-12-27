@@ -6,10 +6,13 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy.orm import Session
 
+from app.access import guard
+from app.access.types import Operation, Principal
 from app.billing.dao import get_fee_calculation, run_household_fee
+from app.billing.errors import FeeCalculationNotFound, HouseholdNotFound
 from app.billing.models import FeeCalculation
 from app.billing.types import FeeMethod
-from app.deps import get_session, get_tenant_id
+from app.deps import get_scoped_principal, get_session, get_tenant_id
 from app.ranges import range_end_inclusive
 from app.routes.postings import mark_replay
 
@@ -69,7 +72,18 @@ def _out(calculation: FeeCalculation) -> FeeCalculationOut:
 
 
 @write_router.post("/fee-runs", status_code=201, response_model=FeeCalculationOut)
-def run_fee(body: FeeRunIn, response: Response, session: SessionDep, tenant_id: TenantDep) -> FeeCalculationOut:
+def run_fee(
+    body: FeeRunIn,
+    response: Response,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
+) -> FeeCalculationOut:
+    # A fee run posts to the ledger in the same request, so it takes the approver's role, not the proposer's.
+    level = guard.require(session, principal, Operation.approve_fee)
+    scope = guard.scope(session, principal, level)
+    if not scope.allows(body.household_id):
+        raise HouseholdNotFound(f"Household {body.household_id} does not exist.")
     result = run_household_fee(
         session, tenant_id=tenant_id, household_id=body.household_id,
         period_start=body.period_start, period_end=body.period_end,
@@ -79,5 +93,15 @@ def run_fee(body: FeeRunIn, response: Response, session: SessionDep, tenant_id: 
 
 
 @router.get("/fee-calculations/{calculation_id}", response_model=FeeCalculationOut)
-def read_fee_calculation(calculation_id: uuid.UUID, session: SessionDep, tenant_id: TenantDep) -> FeeCalculationOut:
-    return _out(get_fee_calculation(session, tenant_id=tenant_id, calculation_id=calculation_id))
+def read_fee_calculation(
+    calculation_id: uuid.UUID,
+    session: SessionDep,
+    tenant_id: TenantDep,
+    principal: Annotated[Principal, Depends(get_scoped_principal)],
+) -> FeeCalculationOut:
+    level = guard.require(session, principal, Operation.propose_fee)
+    scope = guard.scope(session, principal, level)
+    calculation = get_fee_calculation(session, tenant_id=tenant_id, calculation_id=calculation_id)
+    if not scope.allows(calculation.household_id):
+        raise FeeCalculationNotFound(f"Fee calculation {calculation_id} does not exist.")
+    return _out(calculation)

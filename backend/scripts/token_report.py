@@ -167,9 +167,11 @@ async def run_report(label: str) -> list[dict]:
     import httpx
     from langchain_openai import ChatOpenAI
     from app import config
+    import app.access.types
     import app.assistant.service
     from app.assistant.runtime import get_runtime
     from app.documents import dao as documents_dao
+    from app.access.rls import FIRM_CONTEXT, bound_factory
     from app.ledger.db import SessionLocal
     from app.ledger.types import DEMO_TENANT_ID
     from scripts.load import mock_openai
@@ -202,7 +204,7 @@ async def run_report(label: str) -> list[dict]:
         )
         runtime = dataclasses.replace(get_runtime(), chat_model=chat_model)
 
-        with SessionLocal() as session:
+        with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
             document_ids = {
                 doc.document_key: doc.id
                 for doc in documents_dao.document_titles(session, DEMO_TENANT_ID)
@@ -217,9 +219,9 @@ async def run_report(label: str) -> list[dict]:
                 events = [
                     event
                     async for event in app.assistant.service.run_turn(
-                        session_factory=SessionLocal,
+                        session_factory=bound_factory(SessionLocal, FIRM_CONTEXT),
                         runtime=runtime,
-                        tenant_id=DEMO_TENANT_ID,
+                        principal=app.access.types.Principal(kind="anonymous", tenant_id=DEMO_TENANT_ID), tenant_id=DEMO_TENANT_ID,
                         session_id=f"tokens-{label}-{case['id']}",
                         message=question,
                         hmac_key=config.PII_HMAC_KEY,

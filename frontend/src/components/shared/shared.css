@@ -1,0 +1,19 @@
+.screen-root { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Propagate .app-content vertical rhythm through the Screen test-id wrapper without using display: contents. */
+.app-content > .screen-root { gap: inherit; }
+
+.shared-page { padding: var(--space-4) var(--space-3); max-width: 1180px; width: 100%; margin: 0 auto; }
+.shared-page__title { font-size: 24px; font-weight: 600; margin: 0 0 var(--space-3); }
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.contract-page { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: var(--space-3); max-width: 720px; box-shadow: 0 1px 2px var(--color-shadow); }
+.contract-page__head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 11px; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-1); margin-bottom: var(--space-2); }
+.contract-page__clause { padding: 10px 12px; margin: 0 -12px; border-left: 3px solid transparent; border-radius: 4px; }
+.contract-page__clause h3 { font-size: 13px; margin: 0 0 4px; }
+.contract-page__clause p { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.contract-page__clause--cited { background: var(--color-warning-tint); border-left-color: var(--color-warning); }
+
+.evidence-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; min-width: 0; }
+.evidence-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: 12px var(--space-2); border-bottom: 1px solid var(--color-border); }
+.evidence-card__head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.evidence-card__body { padding: var(--space-2); overflow-x: auto; }

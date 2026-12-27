@@ -3,6 +3,7 @@ import uuid
 import pytest
 
 from app import config
+from app.access.types import Principal
 from app.assistant.contract_tools import contract_tools
 from app.assistant.tools import ToolContext, execute
 from app.governance.dao import ModelConfig
@@ -35,7 +36,8 @@ def _compare_as(db_session, tenant_id, document_id, guest):
     ctx = ToolContext(session=db_session, tenant_id=tenant_id, session_id="s", turn_id=uuid.uuid4(),
                       embeddings=RecordingEmbeddings(), vector_index=InMemoryVectorIndex(),
                       model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY,
-                      vault_key=config.PII_VAULT_KEY, overlay_guest=guest)
+                      vault_key=config.PII_VAULT_KEY,
+                      principal=Principal(kind="anonymous", tenant_id=tenant_id), overlay_guest=guest)
     return execute(TOOLS["compare_contract_to_billing"], ctx, {"document_id": str(document_id), "as_of": "2026-09-30"})
 
 
@@ -51,7 +53,7 @@ def test_the_tool_runner_records_the_guest_only_in_demo_mode(db_session, tenant_
 
 def test_a_demo_approval_is_not_recorded_and_stays_with_the_guest(demo, client, db_session, tenant_id, accounts):
     a, b = _guest(client), _guest(client)
-    invocation = _propose(db_session, tenant_id, accounts, uuid.UUID(a["X-Guest-Id"]))
+    invocation = _propose(db_session, tenant_id, accounts, uuid.UUID(a["X-Guest-Id"]), tool="manual_correction")
     assert client.get("/stats", headers=a).json()["approvals_pending"] == 1
     assert client.get("/stats", headers=b).json()["approvals_pending"] == 0
 
@@ -78,7 +80,7 @@ def test_the_guests_timeline_shows_an_unrecorded_approval_and_no_posting(demo, c
     assert "posted" not in [i["kind"] for i in items]
 
 
-def test_outside_demo_mode_an_approval_is_recorded(client, db_session, tenant_id, accounts):
-    invocation = _propose(db_session, tenant_id, accounts, uuid.uuid4())
+def test_outside_demo_mode_an_approval_is_recorded(client, db_session, tenant_id, accounts, as_billing_ops):
+    invocation = _propose(db_session, tenant_id, accounts, uuid.uuid4(), tool="manual_correction")
     body = client.post(f"/tool-invocations/{invocation.id}/decision", json={"decision": "approved"}).json()
     assert body["recorded"] is True and body["posting_id"] is not None

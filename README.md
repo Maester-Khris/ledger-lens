@@ -1,7 +1,10 @@
-# Fintech Ledger + Document Intelligence
+# LedgerLens: governed AI for actions that move money
 
-A double-entry ledger core paired with a document-intelligence chat over investment advisory contracts. The model
-never calculates: tools take IDs, code does the maths, and a person approves anything that would post.
+Governed AI for actions that move money, built on a double-entry ledger core and document-intelligence chat over
+investment advisory contracts. The target control loop has five steps: AI proposes, code computes, a policy gate
+checks, a person signs off, and every decision writes a hash-chained receipt. **Shipped today:** AI proposals,
+deterministic code computation (tools take IDs, code does the maths), and human sign-off over an append-only ledger.
+**Direction (not yet shipped):** the policy gate, hash-chained decision receipts, and accounting write-back.
 
 Full scope: [artifacts/product-backlog.md](artifacts/product-backlog.md). What shipped, sprint by sprint:
 [`CHANGELOG.md`](./CHANGELOG.md).
@@ -19,7 +22,7 @@ Full scope: [artifacts/product-backlog.md](artifacts/product-backlog.md). What s
 - **Screens:** dashboard, review queue with an in-app PDF viewer, chat, documents, ledger with provenance.
 - **Operations:** per-guest and per-IP rate limits shared in Redis, admission control that answers "busy" under
   overload, Langfuse tracing, Sentry. A public demo runs in read-only mode with per-guest overlays.
-- **Tests:** 621 backend, 85 frontend.
+- **Tests:** 788 backend (default pytest run; 3 marked tests deselected), 85 frontend.
 
 ## Stack
 

@@ -1,0 +1,26 @@
+/* Supplemental styles for canary settings save feedback not rendered in static assurance.html. */
+.assurance-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.assurance-feedback {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ok-text);
+}
+
+.assurance-error {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger-text);
+}
+
+.rg-tally {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 420px;
+}

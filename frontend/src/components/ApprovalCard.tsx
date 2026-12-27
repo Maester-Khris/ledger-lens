@@ -6,6 +6,7 @@ import { formatMinor } from '../lib/money';
 import { formatUtc } from '../lib/time';
 import { useDemoMode } from '../lib/useDemoMode';
 import { StatusPill } from './StatusPill';
+import { openDocumentFile } from '../lib/documentFile';
 import './ApprovalCard.css';
 
 interface ApprovalCardProps {
@@ -16,6 +17,7 @@ interface ApprovalCardProps {
 export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
   const demoMode = useDemoMode();
   const [decision, setDecision] = useState<ToolDecisionDto | null>(invocation.decision);
+  const [firstApprovedBy, setFirstApprovedBy] = useState<string | null>(invocation.first_approved_by ?? null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const entries = invocation.proposed_entries ?? [];
@@ -32,6 +34,10 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
     setError(null);
     try {
       const recorded = await decideToolInvocation(invocation.id, choice);
+      if ('awaiting_second_approval' in recorded) {
+        setFirstApprovedBy(recorded.first_approved_by);
+        return;
+      }
       setDecision(recorded);
       onDecided?.(recorded);
     } catch (e) {
@@ -41,111 +47,149 @@ export function ApprovalCard({ invocation, onDecided }: ApprovalCardProps) {
     }
   };
 
+  const stateModifier =
+    decision === null
+      ? ''
+      : decision.decision === 'approved'
+        ? ' chat-proposal-card--approved'
+        : ' chat-proposal-card--rejected';
+
   return (
-    <div className="tool-card">
-      <div className="tool-card__head">
-        <span className="tool-card__label">{toolLabel(invocation.tool_name)}</span>
-        <span className="tool-card__name mono">{invocation.tool_name}</span>
+    <article className={`chat-proposal-card${stateModifier}`}>
+      <div className="chat-proposal-head">
+        <div className="chat-proposal-title-group">
+          <h3 className="chat-proposal-title">{toolLabel(invocation.tool_name)}</h3>
+          <span className="badge badge--neutral approval-tool-badge">Governed · {invocation.tool_name}</span>
+        </div>
         {decision === null ? (
-          <StatusPill variant="warning">Awaiting approval</StatusPill>
+          <StatusPill variant="warning" dot>{firstApprovedBy ? 'Awaiting second approver' : 'Awaiting sign-off'}</StatusPill>
         ) : (
-          <StatusPill variant={decision.decision === 'approved' ? 'success' : 'neutral'}>
+          <StatusPill variant={decision.decision === 'approved' ? 'success' : 'neutral'} dot>
             {decision.decision === 'approved' ? 'Approved' : 'Rejected'}
           </StatusPill>
         )}
       </div>
-      <dl className="tool-card__facts">
-        <div>
-          <dt>Result</dt>
-          <dd className="mono tool-card__result">{result}</dd>
+
+      <div className="chat-meta-strip">
+        <div className="chat-meta-cell">
+          <span className="chat-meta-key">Proposed amount</span>
+          <span className="chat-meta-val chat-meta-val--amount">{result}</span>
         </div>
-        <div>
-          <dt>Model</dt>
-          <dd className="mono">{invocation.model_id}</dd>
+        <div className="chat-meta-cell">
+          <span className="chat-meta-key">Model</span>
+          <span className="chat-meta-val">{invocation.model_id}</span>
         </div>
-        <div>
-          <dt>Session</dt>
-          <dd className="mono">{invocation.session_id}</dd>
+        <div className="chat-meta-cell">
+          <span className="chat-meta-key">Session</span>
+          <span className="chat-meta-val">{invocation.session_id}</span>
         </div>
-        <div>
-          <dt>Proposed</dt>
-          <dd className="mono">{formatUtc(invocation.created_at)}</dd>
+        <div className="chat-meta-cell">
+          <span className="chat-meta-key">Proposed</span>
+          <span className="chat-meta-val">{formatUtc(invocation.created_at)}</span>
         </div>
-      </dl>
-      {invocation.sources.length > 0 && (
-        <div className="tool-card__section">
-          <div className="tool-card__section-head">Why this amount</div>
-          <p className="tool-card__basis">
-            {invocation.document_title} · as of <span className="mono">{asOf}</span>
-          </p>
-          <ul className="tool-card__sources">
+      </div>
+
+      <div className="chat-proposal-body">
+        {invocation.sources.length > 0 && (
+          <div className="chat-why-block">
+            <span className="mono-label">Cited evidence</span>
+            <div className="chat-why-doc">
+              {invocation.document_title} · as of <span className="mono">{asOf}</span>
+            </div>
             {invocation.sources.map((source) => (
-              <li key={source.element_id}>
-                <blockquote>{source.quote}</blockquote>
+              <div key={source.element_id} className="approval-source-item">
+                <blockquote className="clause-box">{source.quote}</blockquote>
                 {documentId !== null && invocation.document_version !== null ? (
-                  <a className="tool-card__page mono" target="_blank" rel="noreferrer"
-                    href={documentPageUrl(documentId, invocation.document_version, source.page)}>
+                  <a
+                    className="chat-citation-link"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={documentPageUrl(documentId, invocation.document_version, source.page)}
+                    onClick={(e) => void openDocumentFile(e.currentTarget.href, e)}
+                  >
                     p. {source.page}{source.section && ` · ${source.section}`}
                   </a>
                 ) : (
-                  <span className="tool-card__page mono">p. {source.page}</span>
+                  <span className="chat-citation-link">p. {source.page}</span>
                 )}
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
+        )}
+
+        <div className="chat-journal-block">
+          <span className="mono-label">Proposed ledger entry</span>
+          <div className="chat-journal-table-wrap">
+            <table className="data-table data-table--responsive data-table--labeled">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th className="col-num">Debit</th>
+                  <th className="col-num">Credit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry, index) => (
+                  <tr key={index}>
+                    <td data-label="ACCOUNT" className="ledger-acct-name">{entry.account_name}</td>
+                    <td data-label="DEBIT" className="num col-num">
+                      {entry.direction === 'debit' ? formatMinor(entry.amount, entry.currency) : '-'}
+                    </td>
+                    <td data-label="CREDIT" className="num col-num">
+                      {entry.direction === 'credit' ? formatMinor(entry.amount, entry.currency) : '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      )}
-      <div className="tool-card__section">
-        <div className="tool-card__section-head">Proposed journal entry</div>
-        <table className="tool-card__table">
-          <thead>
-            <tr>
-              <th>Account</th>
-              <th className="num">Debit</th>
-              <th className="num">Credit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry, index) => (
-              <tr key={index}>
-                <td>{entry.account_name}</td>
-                <td className="num mono">{entry.direction === 'debit' ? formatMinor(entry.amount, entry.currency) : '-'}</td>
-                <td className="num mono">{entry.direction === 'credit' ? formatMinor(entry.amount, entry.currency) : '-'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
-      <div className="tool-card__actions">
+
+      <div className="chat-proposal-footer">
         {decision === null ? (
           <>
-            <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void decide('approved')}>
-              {demoMode ? 'Approve (demo, not recorded)' : 'Approve and post'}
-            </button>
-            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void decide('rejected')}>
-              Reject
-            </button>
-            <span className="tool-card__help">
-              {demoMode
-                ? 'The ledger checks these entries; in the public demo nothing is written.'
-                : 'Approving posts exactly these entries to the ledger, once.'}
+            <div className="chat-proposal-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={submitting}
+                onClick={() => void decide('approved')}
+              >
+                {demoMode ? 'Approve (demo, not recorded)' : 'Approve and post'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                disabled={submitting}
+                onClick={() => void decide('rejected')}
+              >
+                Reject
+              </button>
+            </div>
+            <span className="chat-proposal-note">
+              {firstApprovedBy
+                ? `First approval by ${firstApprovedBy}. This amount needs a second, different approver before it posts.`
+                : demoMode
+                  ? 'The ledger checks these entries; in this seeded demo nothing is written live.'
+                  : 'The assistant only proposes. Signing off posts exactly these entries to the ledger once.'}
             </span>
           </>
         ) : decision.posting_id ? (
-          <span className="tool-card__posted">
-            Posted · <Link to={`/ledger?posting=${decision.posting_id}`}>View in ledger →</Link>
+          <span className="approval-posted">
+            Posted · <Link to={`/ledger?posting=${decision.posting_id}`} className="action-link">View in ledger →</Link>
           </span>
         ) : decision.decision === 'approved' && !decision.recorded ? (
-          <span className="tool-card__help">Demo posting, not recorded. The ledger checked these entries; nothing was written.</span>
+          <span className="chat-proposal-note">Demo posting, not recorded. The ledger checked these entries; nothing was written.</span>
         ) : (
-          <span className="tool-card__help">Rejected by {decision.decided_by}. Nothing was posted.</span>
+          <span className="chat-proposal-note">Rejected by {decision.decided_by}. Nothing was posted.</span>
         )}
         {error && (
-          <span className="tool-card__error" role="alert">
+          <span className="approval-error" role="alert">
             {error}
           </span>
         )}
       </div>
-    </div>
+    </article>
   );
 }

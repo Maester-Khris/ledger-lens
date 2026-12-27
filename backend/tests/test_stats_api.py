@@ -21,7 +21,7 @@ def _turn(tenant_id, latency_ms):
                     input_tokens=0, output_tokens=0, latency_ms=latency_ms)
 
 
-def test_stats_count_documents_and_answer_latency(client, db_session, tenant_id):
+def test_stats_count_documents_and_answer_latency(client, db_session, tenant_id, as_billing_ops):
     parsed_version(db_session, tenant_id)
     db_session.add_all([_turn(tenant_id, ms) for ms in (100, 200, 300, 400, 1000)])
     db_session.commit()
@@ -35,13 +35,13 @@ def test_stats_count_documents_and_answer_latency(client, db_session, tenant_id)
     assert body["last_ingestion_at"] is not None
 
 
-def test_unchanged_stats_revalidate_with_304(client):
+def test_unchanged_stats_revalidate_with_304(client, as_billing_ops):
     first = client.get("/stats")
     again = client.get("/stats", headers={"If-None-Match": first.headers["etag"]})
     assert again.status_code == 304
 
 
-def test_writes_invalidate_the_cached_stats(client, db_session, tenant_id):
+def test_writes_invalidate_the_cached_stats(client, db_session, tenant_id, as_billing_ops):
     _, run = _run(db_session, tenant_id)
     assert client.get("/stats").json()["reviews_pending"] == 2
     assert _decide(client, run, "fee_method", "confirmed").status_code == 201

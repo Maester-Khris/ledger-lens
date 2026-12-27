@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.contracts import dao  # noqa: E402
 from app.contracts.dao import LabelRow  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 
 _LABELLER_PATTERN = re.compile(r"^(human:.+|judge:.+|adjudicated)$")
@@ -61,7 +62,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rows = read_labels(args.csv, args.labeller, blind=not args.not_blind)
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         dao.save_labels(session, rows)
         session.commit()
     print(f"Imported {len(rows)} labels for '{args.labeller}' from {args.csv}")

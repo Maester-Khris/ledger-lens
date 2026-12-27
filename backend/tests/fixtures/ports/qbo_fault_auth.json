@@ -1,0 +1,27 @@
+{
+  "body": {
+    "attachableResponse": [],
+    "batchItemResponse": [],
+    "cdcresponse": [],
+    "fault": {
+      "error": [
+        {
+          "code": "3200",
+          "detail": "Malformed bearer token: too short or too long",
+          "element": null,
+          "message": "message=AuthenticationFailed; errorCode=003200; statusCode=401"
+        }
+      ],
+      "type": "AUTHENTICATION"
+    },
+    "intuitObject": null,
+    "queryResponse": null,
+    "report": null,
+    "requestId": null,
+    "status": null,
+    "syncErrorResponse": null,
+    "time": 1797464370370,
+    "warnings": null
+  },
+  "status": 401
+}

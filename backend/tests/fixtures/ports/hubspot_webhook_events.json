@@ -1,0 +1,4 @@
+[
+  {"eventId": 100, "subscriptionId": 11, "portalId": 1, "appId": 22, "occurredAt": 1800000000000, "subscriptionType": "contact.creation", "attemptNumber": 0, "objectId": 501, "changeSource": "CRM", "changeFlag": "CREATED"},
+  {"eventId": 101, "subscriptionId": 12, "portalId": 1, "appId": 22, "occurredAt": 1800000060000, "subscriptionType": "contact.propertyChange", "attemptNumber": 0, "objectId": 501, "propertyName": "email", "propertyValue": "client@example.test", "changeSource": "CRM"}
+]

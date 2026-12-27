@@ -19,6 +19,7 @@ class Slot:
 
     def __init__(self) -> None:
         self._released = False
+        self.handed_off = False
 
     def release(self) -> None:
         global _in_flight

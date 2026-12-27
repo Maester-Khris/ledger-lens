@@ -1,21 +1,119 @@
-# Fintech Ledger + Document Intelligence — Changelog
+# LedgerLens: governed AI for actions that move money — Changelog
 
 All notable changes to this project are documented in this file.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Pre-2026-08-31 history belongs to this repo's original ML/hackathon project
 (topic classification, model deployment pipeline) — a different product, not
-carried forward. This changelog starts at the restart into the current
-Fintech Ledger + Document Intelligence product.
+carried forward. This changelog starts at the restart into the current product,
+**LedgerLens: governed AI for actions that move money** (AI proposes, code
+computes, a policy gate checks, a person signs off, every decision writes a
+hash-chained receipt; policy gate, hash-chained receipts, and accounting
+write-back are the target direction, not yet shipped).
 
 ---
 
-## [Sprint — feat/measured-evidence] · Measured evidence: corpus, cost, scale, abuse — In Progress
+## [Sprint — feat/ledger-reframe] · One product: new UI on the real backend, scoped by household — In Progress
+
+**Started — 2026-11-21 · branch: `feat/ledger-reframe`.** Plan: W4 of
+`rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` (LedgerLens revision 2026-11-21,
+version C: governed AI for actions that move money). The plan called this branch `feat/ui-integration`.
+Hours are unvalidated estimates; the committed part is items 1-6.
+**Goal:** the deployed demo runs the redesigned UI, and chat stays inside the selected household.
+
+### Scope
+
+- [x] `documents` — **Household backfill, first task.** Decide the mapping at the start (each fund its own household,
+      or demo households over a subset), then run it on `documents.household_id` → **Not epic-tracked**
+- [x] `chores` — Sprint housekeeping: close `feat/canadian-corpus-staging` as "Parked 2026-11-23" (Canadian track
+      parked, not dropped) and `feat/measured-evidence` (its 0.43 threshold and X0 steps ride with this deploy; R1
+      goes to the backlog) → **Not epic-tracked**
+- [x] `frontend` — Parity port of the redesign (`~/Documents/saas/ledger-reframe`) into `frontend/`: the current
+      screens (chat, documents, review, ledger, dashboard, landing) keep the same code and behaviour in the new shell.
+      Every route with no current screen (the three workflow playgrounds and the rest) stays seeded, labelled and
+      tagged PLANNED. No new endpoints → **Not epic-tracked**
+- [x] `documents` / `assistant` — **Household and tool scoping:** document scope `firm / client / unassigned`,
+      `household_id` required for client documents; `ToolContext` carries role and allowed households; every tool
+      checks the IDs it receives before it runs; retrieval uses the same list; scope chip and "Searched: ..." footer on
+      every answer; a leak test on every tool and answer path, including model-supplied IDs. Includes the document
+      routes (detail, PDF, terms, timeline). A chat session is bound to one household; a request with no token is the
+      guest in demo mode only; retrieval resolves allowed document IDs from Postgres on each query
+      → **N20** (sprint plan, "Household scoping completion")
+- [x] `ports` — Port interfaces for CRM (vendor-neutral), valuation and accounting; recorded sandbox payloads and
+      contract tests for QuickBooks and HubSpot only → **Not epic-tracked**
+- [ ] `ops` — Deploy the sprint with the new UI at the end: frontend and backend, migrations on the Railway demo
+      database, plus the `feat/measured-evidence` leftovers (X0 last steps, `MIN_DENSE_SIMILARITY=0.43`). Sized at the
+      start of the sprint. On hold (owner, 2026-12-18); see Deferred → **Epic 1.5**
+- [x] `docs` — Rename README and CHANGELOG to "LedgerLens: governed AI for actions that move money"; fix the test
+      count to 788 (default pytest run; 3 marked tests deselected); free read of the 27 of 33 refusals that had
+      passages retrieved (findings note kept local) → **Not epic-tracked**
+- [x] `db` — **Below the line:** row-level security, a policy per household-bearing table driven by a per-transaction
+      setting, API role without `BYPASSRLS`, tests that a query outside the user's households returns nothing, check
+      against the append-only and balance triggers. Re-planned 2026-12-15: only the local spike may run this sprint,
+      the implementation moved to January after route scoping, then was pulled forward and done for the household-scoped tables
+      (2026-12-17); the ledger tables stay app-scoped (see Deferred) → **N23** (sprint plan, "Household scoping completion")
+
+**Measures:** share of nav screens that are LIVE (backed by the real API). Counter: the leak test passes on every path.
+**Line in the sand (Sun 2026-11-29):** the deployed demo runs the new UI and chat stays inside the selected household.
+**On a miss:** the old frontend stays deployed and the port stays on its branch.
+**Exit:** leak test in the pytest suite; the CI gate design (eval gate and deterministic tests) is for this or the next
+sprint. Paid runs: none planned.
+
+### Completed
+
+- `access` / `documents` — Household scoping data model: users, entitlements, document placements, token session → **Not epic-tracked**
+- `documents` — Household backfill script (`seed_households.py`); not yet run on the Railway demo database → **Not epic-tracked**
+- `assistant` / `documents` — Household and tool scoping: scope chip and "Searched: ..." footer, tool permission checks, retrieval
+  filter, document routes, leak test on every path; chat sessions bound to one household → **N20**
+- `ports` — Port interfaces with QuickBooks and HubSpot adapters and recorded fixtures → **Not epic-tracked**
+- `api` — Route scoping: postings, fee runs, GL exports, reviews, tool invocations and `/stats` scoped to the caller's book,
+  role checks on approve and reverse, BOLA tests; tool-invocation reads scoped by book (N26) → **N21**, **N26**
+- `governance` — Maker-checker on AI proposals: no self-approval, a second approver above 5,000.00, `POST /fee-runs` limited to
+  billing_ops; migration 0021 → **N22**
+- `db` — Row-level security on the household-scoped tables: households, clients, fee assignments, fee calculations, documents,
+  placements, chat turns; request, worker and script sessions bind a context; migrations 0022 and 0023. Other child tables stay
+  app-checked → **N23** (Ia)
+- `documents` / `api` — Document upload needs a signed-in billing_ops user (N24); a malformed chat request frees its turn slot
+  (N25); the frontend sends the token on every request that needs it (N27) → **N24**, **N25**, **N27**
+- `governance` / `api` / `frontend` — Maker-checker on manual postings and reversals: over 5,000.00 the route returns 202 and
+  holds the request; a different billing_ops user approves or rejects it from a panel on the Ledger screen; migration 0024;
+  not live in the public demo → **N29**
+- `frontend` — New colour palette (Midnight Brass) replaces the one shared with the sister product → **Not epic-tracked**
+
+### Deferred
+
+- `db` — Ib decision (2026-12-18): the ledger tables (`accounts`, `postings`, `entries`, `account_valuations`) stay on
+  application-level scoping; no denormalised `household_id` on the append-only core, no `BYPASSRLS` login. The spike
+  measured scans 25-60x slower with join-based policies at 60k postings, which is invisible at demo size. Revisit before
+  the first real client's ledger data → **N23** (Ib)
+- `ops` — Deploy to Railway and Vercel: on hold (owner, 2026-12-18). Order when it goes: migrate to 0022, deploy the code, then
+  0023; 0021 and 0020 first; household backfill and demo users on the demo database; 0024 before any non-demo deploy → **Epic 1.5**
+- `documents` — 101 of 102 contracts are unassigned: every contract meant for an advisor needs a client placement before demo
+  mode is turned off anywhere → **N28**
+- `frontend` — The guest overlay playground should also show the maker-checker flow (guest as proposer, a scripted second user);
+  W8 item 6 → **Not epic-tracked**
+
+### Reference
+- Plan: `rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` ("Revision 2026-11-21", W4)
+- Research: `artifacts/research/2026-11-20-client-household-scoping-wealth-ai.md`
+
+---
+
+## [Sprint — feat/canadian-corpus-staging] · Canadian corpus staging — Parked 2026-11-23
+
+**Parked 2026-11-23** · branch: `feat/canadian-corpus-staging`. Unmerged scope commit `966262a` stays and the local
+branch is kept on purpose (Canadian track parked, not dropped) → **Not epic-tracked**.
+
+---
+
+## [Sprint — feat/measured-evidence] · Measured evidence: corpus, cost, scale, abuse — Closed
+
+**Closed — 2026-11-23.** Merged into `preview` via PR #10, then `preview` into `main` via PR #11. Remaining post-merge
+items moved to Deferred.
 
 **Started — 2026-10-15 · branch: `feat/measured-evidence`.** Goal: publish the current state of performance, cost and
 quality, every number with its method, where it ran, its sample and its limit. Headline results are in the README
 section "Measured numbers"; full results in `backend/reports/`.
-**Stays open after `/end-sprint`:** the two items under "After the merge" need the merged code deployed.
 
 ### Scope — Now
 
@@ -84,19 +182,16 @@ section "Measured numbers"; full results in `backend/reports/`.
       a stage duration; the dashboard review text names the verifier reason. The review queue of 828 is the 758 fields
       routed to review plus fields extraction accepted but an independent re-reading flagged.
 
-### Scope — After the merge (keeps the sprint open after `/end-sprint`)
-
-- [ ] `ops` — **X0, last steps:** copy the originals into the Railway volume (`script.demo.sh copy-originals`, blocked
-      on 2026-10-21 by Railway's outage), then, once this branch is deployed, point the API at `railway_x0` and
-      `contract-demo-v2` (runbook `backend/script.demo.md`, local) → **Epic 1.5**
-- [ ] `ops` — set `MIN_DENSE_SIMILARITY=0.43` on the demo when this branch is deployed (the golden gate passes at 0.43;
-      the code default and the demo are 0.46, the local `.env` is 0.43) → **Not epic-tracked**
-- [ ] `ops` — **R1** the load numbers re-measured remotely, MediCoord's method: a separate Railway staging service on
-      the merged code with the provider mock beside it, k6 from the laptop; ladder, admission at 64 and a one-hour soak
-      → **Not epic-tracked**
-
 ### Deferred
 
+- `ops` — **X0, last steps** *(riding with the W4 deploy, task J)*: copy the originals into the Railway volume
+  (`script.demo.sh copy-originals`, blocked on 2026-10-21 by Railway's outage), then point the API at `railway_x0` and
+  `contract-demo-v2` (runbook `backend/script.demo.md`, local) → **Epic 1.5**
+- `ops` — set `MIN_DENSE_SIMILARITY=0.43` on the demo *(riding with the W4 deploy, task J)* (the golden gate passes at
+  0.43; the code default and the demo are 0.46, the local `.env` is 0.43) → **Not epic-tracked**
+- `ops` — **R1** the load numbers re-measured remotely, MediCoord's method: a separate Railway staging service on the
+  merged code with the provider mock beside it, k6 from the laptop; ladder, admission at 64 and a one-hour soak
+  (moved to backlog) → **Not epic-tracked**
 - `documents` — **X2** synthetic Canadian household agreements (the corpus is US only) → **Not epic-tracked**
 - `retrieval` — raise `SEARCH_CANDIDATES` from 20 to 50 and re-run the eval (12 of the 32 gold passages missing from
   the dense top 20 rank 21–50; 100 would reach 18), try document-scoped dense search, and index `heading` elements
@@ -106,6 +201,9 @@ section "Measured numbers"; full results in `backend/reports/`.
 - `assistant` — over-refusal: 27 of the 33 refused answerable cases had passages retrieved (8 of them the gold
   passage), so the answer step or the citation check refuses, not the relevance gate; find out why; the golden gate's
   0% over-refusal rule fails on a single refusal of a high-scoring scoped question → **Not epic-tracked**
+- `assistant` — refusal-read follow-up (findings note kept local): tighten `CALCULATION_PATTERN`, exempt
+  filing/exhibit numbers in `citations.py`, and fix sibling-doc and boilerplate-clause retrieval
+  → **Not epic-tracked**
 - `assistant` — an escalation path on retrieval and generation, and a runtime context-sufficiency check, designed
   from X4's numbers (the logprob confidence did not separate right from wrong answers) → **Not epic-tracked**
 - `scripts` — key quality: hand-adjudicate the 40 anchor mismatches and about 30 checker verdicts (including the 4

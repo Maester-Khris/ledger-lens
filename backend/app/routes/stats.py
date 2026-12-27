@@ -9,9 +9,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import config
+from app.access import guard
+from app.access.types import Level, Operation, Principal
 from app.assistant.graph import eval_config_hash
-from app.deps import get_overlay_guest, get_session, get_tenant_id
-from app.reporting.dashboard import cached_dashboard_stats, with_guest_queues
+from app.deps import get_overlay_guest, get_scoped_principal, get_session, get_tenant_id
+from app.reporting.dashboard import cached_dashboard_stats, scoped_dashboard_stats, with_guest_queues
 
 router = APIRouter(tags=["stats"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -85,8 +87,11 @@ def _not_modified(etag: str, cache_control: str) -> Response:
 @router.get("/stats", response_model=StatsOut)
 def get_stats(response: Response, session: SessionDep, tenant_id: TenantDep,
               overlay_guest: Annotated[uuid.UUID | None, Depends(get_overlay_guest)],
+              principal: Annotated[Principal, Depends(get_scoped_principal)],
               if_none_match: IfNoneMatch = None):
     s = with_guest_queues(cached_dashboard_stats(session, tenant_id), session, tenant_id, overlay_guest)
+    if guard.level_for(session, principal, Operation.chat_read_client_docs) in (Level.own, Level.none):
+        s = scoped_dashboard_stats(s, session, tenant_id, principal)
     body = StatsOut(
         documents=DocumentStatsOut(total=s.documents_total, indexed=s.documents_indexed,
                                    processing=s.documents_processing, failed=s.documents_failed,

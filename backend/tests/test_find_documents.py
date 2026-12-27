@@ -2,6 +2,7 @@ import json
 import uuid
 
 from app import config
+from app.access.types import Principal
 from app.assistant.tools import FindArgs, ToolContext, default_tools
 from app.documents import dao as documents_dao
 from app.documents.sniff import PdfFacts
@@ -37,7 +38,8 @@ def _ctx(db_session, tenant_id, document_id=None):
     return ToolContext(session=db_session, tenant_id=tenant_id, session_id="find", turn_id=uuid.uuid4(),
                        embeddings=RecordingEmbeddings(), vector_index=InMemoryVectorIndex(),
                        model=ModelConfig("fake", "scripted", "p", 0), hmac_key=config.PII_HMAC_KEY,
-                       vault_key=config.PII_VAULT_KEY, document_id=document_id)
+                       vault_key=config.PII_VAULT_KEY,
+                       principal=Principal(kind="anonymous", tenant_id=tenant_id), document_id=document_id)
 
 
 def test_a_name_found_in_the_title_comes_first(db_session, tenant_id):

@@ -23,6 +23,7 @@ from app.contracts.models import ExtractionRun  # noqa: E402
 from app.documents import dao as documents_dao  # noqa: E402
 from app.documents import store  # noqa: E402
 from app.documents.redact import PiiDetector  # noqa: E402
+from app.access.rls import FIRM_CONTEXT, bound_factory  # noqa: E402
 from app.ledger.db import SessionLocal  # noqa: E402
 
 _current_run_id: ContextVar[uuid.UUID | None] = ContextVar("_current_run_id", default=None)
@@ -160,7 +161,7 @@ def main() -> None:
     hmac_key = config.require("PII_HMAC_KEY")
     vault_key = config.require("PII_VAULT_KEY")
 
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         population = judge_population(dao.auto_accepted_fields(session))
         per_class = {"A": args.a, "B": args.b, "C": args.c}
         sample = draw_sample(population, seed=args.seed, per_class=per_class)

@@ -18,6 +18,8 @@ from app.assistant.service import TurnEvent
 from app.documents import dao as documents_dao
 from app.rate_limit import SlidingWindowLimiter
 
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 BODY = {"session_id": "s-x3", "message": "How often are fees billed?"}
 BUSY_DETAIL = "The assistant is busy right now; try again in {n} seconds."
 
@@ -253,3 +255,11 @@ def test_a_busy_refusal_is_a_warning_not_an_error_log(client, held_slot, caplog)
     with caplog.at_level("WARNING"):
         assert client.post("/chat", json=BODY).status_code == 503
     assert [r.levelname for r in caplog.records if "busy" in r.getMessage()] == ["WARNING"]
+
+
+@pytest.mark.parametrize("body", [{}, {"session_id": "s", "message": ""}, {**BODY, "unexpected": 1}])
+def test_a_body_that_fails_validation_releases_its_slot(client, body):
+    assert client.post("/chat", json=body).status_code == 422
+    leaked = admission.in_flight()
+    admission._in_flight = 0 if leaked else admission._in_flight  # keep one failure from cascading into the next test
+    assert leaked == 0

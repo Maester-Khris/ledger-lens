@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
 from app import config
+from app.access.types import Principal
 from app.assistant.contract_tools import contract_tools
 from app.assistant.graph import Answer
 from app.assistant.models import ChatTurn
@@ -18,13 +19,18 @@ from tests.fakes import RecordingEmbeddings, ScriptedChatModel
 from tests.test_api_chat import _override, _runtime
 from tests.test_retrieval_index import parsed_version
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 TOOLS = {spec.name: spec for spec in default_tools() + contract_tools()}
 
 
 def _ctx(db_session, tenant_id, embeddings, index, document_id):
     return ToolContext(session=db_session, tenant_id=tenant_id, session_id="scope", turn_id=uuid.uuid4(),
                        embeddings=embeddings, vector_index=index, model=ModelConfig("fake", "scripted", "p", 0),
-                       hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY, document_id=document_id)
+                       hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY,
+                       principal=Principal(kind="anonymous", tenant_id=tenant_id), document_id=document_id)
 
 
 def _two_documents(db_session, tenant_id, embeddings, index):

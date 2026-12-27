@@ -13,6 +13,10 @@ from tests.test_api_chat import _events, _override
 from tests.test_contracts_compare import _contract
 from tests.test_retrieval_index import parsed_version
 
+import pytest
+
+pytestmark = pytest.mark.usefixtures("no_token_allowed")
+
 
 def _runtime(model, embeddings=None, index=None):
     return AssistantRuntime(chat_model=model, embeddings=embeddings or RecordingEmbeddings(),
@@ -57,7 +61,8 @@ def test_notice_never_replaces_a_valid_answer(client, session_factory, db_sessio
     embeddings, index = RecordingEmbeddings(), InMemoryVectorIndex()
     version = parsed_version(db_session, tenant_id, key="uv-text", texts=("Fees are billed quarterly in arrears.",))
     index_version(db_session, version.id, embeddings=embeddings, vector_index=index)
-    element_id = str(search(db_session, tenant_id=tenant_id, query="quarterly", embeddings=embeddings, vector_index=index)[0].element_id)
+    element_id = str(search(db_session, tenant_id=tenant_id, query="quarterly", embeddings=embeddings, vector_index=index,
+                            document_ids=[version.document_id])[0].element_id)
     model = ScriptedChatModel(replies=[
         AIMessage(content="", tool_calls=[
             {"name": "compare_contract_to_billing", "args": {"document_id": str(fund)}, "id": "c1"},

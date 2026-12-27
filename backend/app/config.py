@@ -132,6 +132,10 @@ FRONTEND_ORIGINS = parse_frontend_origins(os.environ.get("FRONTEND_URL"))
 # shared state are not mounted, and guest decisions go to per-guest overlays. Off unless set to 1, true or yes.
 DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in {"1", "true", "yes"}
 
+# Demo user sign-in (POST /session): off unless explicitly enabled.
+SESSION_SIGNIN_ENABLED = os.environ.get("SESSION_SIGNIN_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+SESSION_TTL_DAYS = _int("SESSION_TTL_DAYS", 7)
+
 # Public demo chat rate limits (P3), each a sliding window: per guest, and per client IP so a script that registers
 # a new guest for every request is still capped. Each chat turn is an LLM call, so these bound the spend.
 CHAT_LIMIT_PER_GUEST = _int("CHAT_LIMIT_PER_GUEST", 10)

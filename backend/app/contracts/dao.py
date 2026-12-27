@@ -19,6 +19,7 @@ from app.contracts.models import ExtractedField, ExtractionRun, FieldLabel, Fiel
 from app.contracts.types import FieldRouting, ReviewDecision
 from app.documents import dao as documents_dao
 from app.documents.models import Document, DocumentVersion
+from app.documents.types import DocumentScope
 from datetime import date, datetime
 from app.billing import dao as billing_dao
 from app.billing.errors import NoScheduleAssigned
@@ -329,12 +330,21 @@ def pending_reviews(session: Session, tenant_id: uuid.UUID, overlay_guest: uuid.
     return pending
 
 
+def run_document_id(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
+    """The document an extraction run belongs to (None if no such run)."""
+    run = session.get(ExtractionRun, run_id)
+    if run is None:
+        return None
+    doc = documents_dao.find_document_for_version(session, run.version_id)
+    return doc.id if doc is not None else None
+
+
 def run_tenant(session: Session, run_id: uuid.UUID) -> uuid.UUID | None:
     """The tenant owning the run's document (None if no such run)."""
     run = session.get(ExtractionRun, run_id)
     if run is None:
         return None
-    doc = documents_dao.get_document_for_version(session, run.version_id)
+    doc = documents_dao.find_document_for_version(session, run.version_id)
     return doc.tenant_id if doc is not None else None
 
 
@@ -350,7 +360,8 @@ def _record_fee_tiers_review(
     overlay_guest: uuid.UUID | None,
 ) -> Review:
     run = session.get(ExtractionRun, run_id)
-    if run is None or documents_dao.get_document_for_version(session, run.version_id).tenant_id != tenant_id:
+    doc = None if run is None else documents_dao.find_document_for_version(session, run.version_id)
+    if doc is None or doc.tenant_id != tenant_id:
         raise FieldNotFound(f"Field fee_tiers of extraction run {run_id} does not exist.")
 
     tier_fields = sorted(
@@ -466,7 +477,8 @@ def record_review(
 
     field = session.get(ExtractedField, (run_id, field_path))
     run = session.get(ExtractionRun, run_id) if field is not None else None
-    if run is None or documents_dao.get_document_for_version(session, run.version_id).tenant_id != tenant_id:
+    doc = None if run is None else documents_dao.find_document_for_version(session, run.version_id)
+    if doc is None or doc.tenant_id != tenant_id:
         raise FieldNotFound(f"Field {field_path} of extraction run {run_id} does not exist.")
     if overlay_guest is not None:
         return _record_guest_review(session, run_id=run_id, field_path=field_path, decision=decision,
@@ -552,7 +564,9 @@ def terms_view(session: Session, tenant_id: uuid.UUID, document_id: uuid.UUID, o
     version_no = documents_dao.version_number(session, version_id)
     household = None
     schedule = None
-    if document.household_id is not None and (row := billing_dao.find_household(session, tenant_id, document.household_id)):
+    placement = documents_dao.current_placement(session, document_id)
+    hh_id = placement.household_id if placement is not None and placement.scope is DocumentScope.client else None
+    if hh_id is not None and (row := billing_dao.find_household(session, tenant_id, hh_id)):
         household = (row.id, row.name)
         schedule = _schedule_in_effect(session, row.id, on)
     run = _latest_run(session, version_id)

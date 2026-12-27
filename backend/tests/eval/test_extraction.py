@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.contracts import dao as contracts_dao
 from app.documents.models import Document
+from app.access.rls import FIRM_CONTEXT, bound_factory
 from app.ledger.db import SessionLocal
 from app.ledger.types import DEMO_TENANT_ID
 
@@ -18,7 +19,7 @@ TRUTH = json.loads((Path(__file__).parent / "extraction_truth.json").read_text()
 @pytest.mark.eval
 def test_extraction_field_accuracy():
     checked, correct, report = 0, 0, {}
-    with SessionLocal() as session:
+    with bound_factory(SessionLocal, FIRM_CONTEXT)() as session:
         for key, truth in TRUTH.items():
             document = session.scalars(select(Document).where(Document.tenant_id == DEMO_TENANT_ID, Document.document_key == key)).one()
             served = contracts_dao.served_fields(session, DEMO_TENANT_ID, document.id)

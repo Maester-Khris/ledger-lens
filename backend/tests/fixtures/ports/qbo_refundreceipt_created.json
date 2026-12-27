@@ -1,0 +1,94 @@
+{
+  "body": {
+    "RefundReceipt": {
+      "ApplyTaxAfterDiscount": false,
+      "Balance": 0,
+      "BillAddr": {
+        "City": "Middlefield",
+        "CountrySubDivisionCode": "CA",
+        "Id": "8",
+        "Lat": "37.4031672",
+        "Line1": "370 Easy St.",
+        "Long": "-122.0642815",
+        "PostalCode": "94482"
+      },
+      "CurrencyRef": {
+        "name": "United States Dollar",
+        "value": "USD"
+      },
+      "CustomField": [],
+      "CustomerRef": {
+        "name": "0969 Ocean View Road",
+        "value": "8"
+      },
+      "DepositToAccountRef": {
+        "name": "Checking",
+        "value": "35"
+      },
+      "DocNumber": "1039",
+      "FreeFormAddress": true,
+      "Id": "146",
+      "Line": [
+        {
+          "Amount": 12.5,
+          "CustomExtensions": [],
+          "Description": "Fee credit (ports recording)",
+          "DetailType": "SalesItemLineDetail",
+          "Id": "1",
+          "LineNum": 1,
+          "SalesItemLineDetail": {
+            "ItemAccountRef": {
+              "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting",
+              "value": "48"
+            },
+            "ItemRef": {
+              "name": "Concrete",
+              "value": "3"
+            },
+            "Qty": 1,
+            "TaxCodeRef": {
+              "value": "NON"
+            },
+            "UnitPrice": 12.5
+          }
+        },
+        {
+          "Amount": 12.5,
+          "DetailType": "SubTotalLineDetail",
+          "SubTotalLineDetail": {}
+        }
+      ],
+      "MetaData": {
+        "CreateTime": "2026-12-16T15:39:29-08:00",
+        "LastUpdatedTime": "2026-12-16T15:39:29-08:00"
+      },
+      "PaymentRefNum": "To Print",
+      "PrintStatus": "NeedToPrint",
+      "PrivateNote": "ports recording",
+      "ShipAddr": {
+        "City": "Middlefield",
+        "CountrySubDivisionCode": "CA",
+        "Id": "8",
+        "Lat": "37.4031672",
+        "Line1": "370 Easy St.",
+        "Long": "-122.0642815",
+        "PostalCode": "94482"
+      },
+      "ShipFromAddr": {
+        "Id": "97",
+        "Line1": "123 Sierra Way",
+        "Line2": "San Pablo, CA  87999"
+      },
+      "SyncToken": "0",
+      "TotalAmt": 12.5,
+      "TxnDate": "2026-12-16",
+      "TxnTaxDetail": {
+        "TotalTax": 0
+      },
+      "domain": "QBO",
+      "sparse": false
+    },
+    "time": "2026-12-16T15:39:29.058-08:00"
+  },
+  "status": 200
+}

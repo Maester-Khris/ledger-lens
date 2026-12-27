@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_openai import ChatOpenAI
 
+from app.access.types import Principal
 from app import config
 from app.assistant.service import AssistantRuntime, run_turn
 from app.assistant.tools import default_tools
@@ -74,7 +75,7 @@ def test_real_graph_reaches_a_verified_cited_answer(session_factory, db_session,
     runtime = AssistantRuntime(chat_model=model, embeddings=embeddings, vector_index=index, tools=default_tools())
 
     async def ask():
-        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, tenant_id=tenant_id,
+        return [e async for e in run_turn(session_factory=session_factory, runtime=runtime, principal=Principal(kind="anonymous", tenant_id=tenant_id), tenant_id=tenant_id,
                                           session_id="mock", message="What does the agreement say about fees?",
                                           hmac_key=config.PII_HMAC_KEY, vault_key=config.PII_VAULT_KEY)]
 
