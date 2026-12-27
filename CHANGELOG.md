@@ -23,30 +23,35 @@ Hours are unvalidated estimates; the committed part is items 1-6.
 
 ### Scope
 
-- [ ] `documents` — **Household backfill, first task.** Decide the mapping at the start (each fund its own household,
+- [x] `documents` — **Household backfill, first task.** Decide the mapping at the start (each fund its own household,
       or demo households over a subset), then run it on `documents.household_id` → **Not epic-tracked**
 - [x] `chores` — Sprint housekeeping: close `feat/canadian-corpus-staging` as "Parked 2026-11-23" (Canadian track
       parked, not dropped) and `feat/measured-evidence` (its 0.43 threshold and X0 steps ride with this deploy; R1
       goes to the backlog) → **Not epic-tracked**
-- [ ] `frontend` — Parity port of the redesign (`~/Documents/saas/ledger-reframe`) into `frontend/`: the current
+- [x] `frontend` — Parity port of the redesign (`~/Documents/saas/ledger-reframe`) into `frontend/`: the current
       screens (chat, documents, review, ledger, dashboard, landing) keep the same code and behaviour in the new shell.
       Every route with no current screen (the three workflow playgrounds and the rest) stays seeded, labelled and
       tagged PLANNED. No new endpoints → **Not epic-tracked**
-- [ ] `documents` / `assistant` — **Household and tool scoping:** document scope `firm / client / unassigned`,
+- [x] `documents` / `assistant` — **Household and tool scoping:** document scope `firm / client / unassigned`,
       `household_id` required for client documents; `ToolContext` carries role and allowed households; every tool
       checks the IDs it receives before it runs; retrieval uses the same list; scope chip and "Searched: ..." footer on
-      every answer; a leak test on every tool and answer path, including model-supplied IDs → **Not epic-tracked**
-- [ ] `ports` — Port interfaces for CRM (vendor-neutral), valuation and accounting; recorded sandbox payloads and
+      every answer; a leak test on every tool and answer path, including model-supplied IDs. Includes the document
+      routes (detail, PDF, terms, timeline). A chat session is bound to one household; a request with no token is the
+      guest in demo mode only; retrieval resolves allowed document IDs from Postgres on each query
+      → **N20** (sprint plan, "Household scoping completion")
+- [x] `ports` — Port interfaces for CRM (vendor-neutral), valuation and accounting; recorded sandbox payloads and
       contract tests for QuickBooks and HubSpot only → **Not epic-tracked**
 - [ ] `ops` — Deploy the sprint with the new UI at the end: frontend and backend, migrations on the Railway demo
       database, plus the `feat/measured-evidence` leftovers (X0 last steps, `MIN_DENSE_SIMILARITY=0.43`). Sized at the
-      start of the sprint → **Epic 1.5**
+      start of the sprint. On hold (owner, 2026-12-18); see Deferred → **Epic 1.5**
 - [x] `docs` — Rename README and CHANGELOG to "LedgerLens: governed AI for actions that move money"; fix the test
       count to 788 (default pytest run; 3 marked tests deselected); free read of the 27 of 33 refusals that had
       passages retrieved (findings note kept local) → **Not epic-tracked**
-- [ ] `db` — **Below the line:** row-level security, a policy per household-bearing table driven by a per-transaction
+- [x] `db` — **Below the line:** row-level security, a policy per household-bearing table driven by a per-transaction
       setting, API role without `BYPASSRLS`, tests that a query outside the user's households returns nothing, check
-      against the append-only and balance triggers. Moves to the start of W6 on a miss → **Not epic-tracked**
+      against the append-only and balance triggers. Re-planned 2026-12-15: only the local spike may run this sprint,
+      the implementation moved to January after route scoping, then was pulled forward and done for the household-scoped tables
+      (2026-12-17); the ledger tables stay app-scoped (see Deferred) → **N23** (sprint plan, "Household scoping completion")
 
 **Measures:** share of nav screens that are LIVE (backed by the real API). Counter: the leak test passes on every path.
 **Line in the sand (Sun 2026-11-29):** the deployed demo runs the new UI and chat stays inside the selected household.
@@ -57,6 +62,36 @@ sprint. Paid runs: none planned.
 ### Completed
 
 - `access` / `documents` — Household scoping data model: users, entitlements, document placements, token session → **Not epic-tracked**
+- `documents` — Household backfill script (`seed_households.py`); not yet run on the Railway demo database → **Not epic-tracked**
+- `assistant` / `documents` — Household and tool scoping: scope chip and "Searched: ..." footer, tool permission checks, retrieval
+  filter, document routes, leak test on every path; chat sessions bound to one household → **N20**
+- `ports` — Port interfaces with QuickBooks and HubSpot adapters and recorded fixtures → **Not epic-tracked**
+- `api` — Route scoping: postings, fee runs, GL exports, reviews, tool invocations and `/stats` scoped to the caller's book,
+  role checks on approve and reverse, BOLA tests; tool-invocation reads scoped by book (N26) → **N21**, **N26**
+- `governance` — Maker-checker on AI proposals: no self-approval, a second approver above 5,000.00, `POST /fee-runs` limited to
+  billing_ops; migration 0021 → **N22**
+- `db` — Row-level security on the household-scoped tables: households, clients, fee assignments, fee calculations, documents,
+  placements, chat turns; request, worker and script sessions bind a context; migrations 0022 and 0023. Other child tables stay
+  app-checked → **N23** (Ia)
+- `documents` / `api` — Document upload needs a signed-in billing_ops user (N24); a malformed chat request frees its turn slot
+  (N25); the frontend sends the token on every request that needs it (N27) → **N24**, **N25**, **N27**
+- `governance` / `api` / `frontend` — Maker-checker on manual postings and reversals: over 5,000.00 the route returns 202 and
+  holds the request; a different billing_ops user approves or rejects it from a panel on the Ledger screen; migration 0024;
+  not live in the public demo → **N29**
+- `frontend` — New colour palette (Midnight Brass) replaces the one shared with the sister product → **Not epic-tracked**
+
+### Deferred
+
+- `db` — Ib decision (2026-12-18): the ledger tables (`accounts`, `postings`, `entries`, `account_valuations`) stay on
+  application-level scoping; no denormalised `household_id` on the append-only core, no `BYPASSRLS` login. The spike
+  measured scans 25-60x slower with join-based policies at 60k postings, which is invisible at demo size. Revisit before
+  the first real client's ledger data → **N23** (Ib)
+- `ops` — Deploy to Railway and Vercel: on hold (owner, 2026-12-18). Order when it goes: migrate to 0022, deploy the code, then
+  0023; 0021 and 0020 first; household backfill and demo users on the demo database; 0024 before any non-demo deploy → **Epic 1.5**
+- `documents` — 101 of 102 contracts are unassigned: every contract meant for an advisor needs a client placement before demo
+  mode is turned off anywhere → **N28**
+- `frontend` — The guest overlay playground should also show the maker-checker flow (guest as proposer, a scripted second user);
+  W8 item 6 → **Not epic-tracked**
 
 ### Reference
 - Plan: `rx-next/interview-prep/product-thinker-sprint-plan-2026-11-01-ai-platform.md` ("Revision 2026-11-21", W4)
